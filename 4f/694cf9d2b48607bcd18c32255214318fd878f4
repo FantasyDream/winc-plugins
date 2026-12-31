@@ -1,0 +1,18 @@
+.github/workflows/ci.yml
+  h_1cd0f22fd6a213 16
+.github/workflows/release.yml
+  h_1cd0f22fd6a213 26
+scripts/build_plugin.py
+  h_1cd0f22fd6a213 9,113-115,122-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f694cf9d2b48607bcd18c32255214318fd878f4",
+  "prompts": {},
+  "humans": {
+    "h_1cd0f22fd6a213": {
+      "author": "diwen.zhang <diwen.zhang@lkcoffee.com>"
+    }
+  }
+}
