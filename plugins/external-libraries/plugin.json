@@ -140,14 +140,6 @@
         "title": "%menu.locate.title%",
         "icon": "winc:search"
       }
-    ],
-    "buttons": [
-      {
-        "command": "main:fantasydream.external-libraries.locate",
-        "where": "sidebar",
-        "title": "%button.locate.title%",
-        "icon": "winc:archive"
-      }
     ]
   },
   "platforms": [
