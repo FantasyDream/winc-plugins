@@ -1,0 +1,16 @@
+tests/test_spring_endpoints.py
+  h_1cd0f22fd6a213 158
+tests/test_type_navigation.py
+  h_1cd0f22fd6a213 198,308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "20960b727a0ff1124c9315755dcf46126d889bb7",
+  "prompts": {},
+  "humans": {
+    "h_1cd0f22fd6a213": {
+      "author": "diwen.zhang <diwen.zhang@lkcoffee.com>"
+    }
+  }
+}
