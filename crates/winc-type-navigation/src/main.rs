@@ -437,7 +437,11 @@ fn find_ident_col_0(line_text: &str, sym_name: &str) -> Option<usize> {
         if prev_ok && next_ok {
             return Some(line_text[..start].encode_utf16().count());
         }
-        search_from = start + 1;
+        let step = line_text[start..]
+            .chars()
+            .next()
+            .map_or(1, char::len_utf8);
+        search_from = start + step;
     }
     None
 }
@@ -1729,8 +1733,9 @@ mod tests {
     fn mybatis_xml_and_java_parsing_works() {
         let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- <select id="ignoredCommented"/> -->
+<!-- 中文多字节注释：根据主键查询数据，避免按字节截断越界 <select id="ignoredCommented"/> -->
 <mapper namespace="com.example.dao.ContractMapper">
+    <!-- 查询合约数据 -->
     <select id="selectById" resultType="string">
         SELECT * FROM contract WHERE id = #{id}
     </select>
@@ -1743,10 +1748,10 @@ mod tests {
         let parsed = mybatis::parse_mybatis_xml(xml, "/tmp/ContractMapper.xml").unwrap();
         assert_eq!(parsed.namespace, "com.example.dao.ContractMapper");
         assert_eq!(parsed.line_1, 4);
-        assert_eq!(parsed.statements["selectById"][0].line_1, 5);
-        assert_eq!(parsed.statements["insertOne"][0].line_1, 9);
+        assert_eq!(parsed.statements["selectById"][0].line_1, 6);
+        assert_eq!(parsed.statements["insertOne"][0].line_1, 10);
 
-        let java = "package com.example.dao;\n\npublic interface ContractMapper {\n    String selectById(Long id);\n    int insertOne(String x);\n}\n";
+        let java = "package com.example.dao;\n/** 中文多字节类注释 */\npublic interface ContractMapper {\n    String selectById(Long id);\n    int insertOne(String x);\n}\n";
         assert_eq!(read_package_name(java), "com.example.dao");
         let (tloc, meths) = extract_mapper_locations(java, "ContractMapper");
         assert_eq!(tloc, Some((3, 18)));

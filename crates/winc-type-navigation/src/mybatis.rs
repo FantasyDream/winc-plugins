@@ -136,7 +136,11 @@ fn blank_preserving_newlines(re: &Regex, input: &str) -> String {
 }
 
 fn offset_to_line_col(text: &str, offset: usize) -> (usize, usize) {
-    let prefix = &text[..offset.min(text.len())];
+    let mut end = offset.min(text.len());
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let prefix = &text[..end];
     let line_1 = prefix.bytes().filter(|&b| b == b'\n').count() + 1;
     let col_1 = match prefix.rfind('\n') {
         None => prefix.chars().count() + 1,
@@ -159,7 +163,7 @@ pub fn parse_mybatis_xml(text: &str, xml_path: &str) -> Option<MyBatisMapperXml>
         return None;
     }
     let ns_offset = attrs_match.start() + ns_match.start();
-    let (mapper_line, mapper_col) = offset_to_line_col(text, ns_offset);
+    let (mapper_line, mapper_col) = offset_to_line_col(&cleaned, ns_offset);
 
     let mut statements: HashMap<String, Vec<StatementRef>> = HashMap::new();
     for cap in stmt_tag_re().captures_iter(&cleaned) {
@@ -176,7 +180,7 @@ pub fn parse_mybatis_xml(text: &str, xml_path: &str) -> Option<MyBatisMapperXml>
             continue;
         }
         let id_offset = stmt_attrs_m.start() + id_m.start();
-        let (line_1, col_1) = offset_to_line_col(text, id_offset);
+        let (line_1, col_1) = offset_to_line_col(&cleaned, id_offset);
         statements
             .entry(stmt_id.clone())
             .or_default()
@@ -227,7 +231,7 @@ pub fn extract_mapper_locations(
         if let Some(m) = cap.get(1)
             && m.as_str() == simple_name
         {
-            type_loc = Some(offset_to_line_col(text, m.start()));
+            type_loc = Some(offset_to_line_col(&masked, m.start()));
             break;
         }
     }
