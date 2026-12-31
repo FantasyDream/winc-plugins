@@ -1,0 +1,18 @@
+plugins/external-libraries/plugin.json
+  h_25211a93957693 36-37,41-42,46-47,51-52,56-57,61-62
+plugins/spring-endpoints/plugin.json
+  h_25211a93957693 43-44,48-49,53-54,58-59,63-64,68-69
+plugins/type-navigation/plugin.json
+  h_25211a93957693 43-44,48-49,53-54,58-59,63-64,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b654b05b97c8374306b97e1fa9ccc348b289d345",
+  "prompts": {},
+  "humans": {
+    "h_25211a93957693": {
+      "author": "FantasyDream <24907641+FantasyDream@users.noreply.github.com>"
+    }
+  }
+}
