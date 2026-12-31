@@ -1,0 +1,18 @@
+plugins/external-libraries/plugin.json
+  h_1cd0f22fd6a213 11-14,16-19,23-64,136-139,152-157
+plugins/spring-endpoints/plugin.json
+  h_1cd0f22fd6a213 11-14,16-27,30-74,104-107,118-123
+plugins/type-navigation/plugin.json
+  h_1cd0f22fd6a213 11-14,16-27,30-74,127-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53f19d8ee7b0432b93173d39428748e40726c690",
+  "prompts": {},
+  "humans": {
+    "h_1cd0f22fd6a213": {
+      "author": "diwen.zhang <diwen.zhang@lkcoffee.com>"
+    }
+  }
+}
