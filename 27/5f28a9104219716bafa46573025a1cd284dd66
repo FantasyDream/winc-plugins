@@ -1,0 +1,21 @@
+crates/winc-type-navigation/src/main.rs
+  s_882c3eb48392f7::t_061213a4e2fa81 440-444,1736,1738,1751-1752,1754
+crates/winc-type-navigation/src/mybatis.rs
+  s_882c3eb48392f7::t_0296bbabbe935b 139-143,166,183,234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "275f28a9104219716bafa46573025a1cd284dd66",
+  "prompts": {},
+  "sessions": {
+    "s_882c3eb48392f7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2caad-6494-7802-b12d-e8236d0894e2",
+        "model": "agy-cli/gemini-4-neon"
+      },
+      "human_author": "FantasyDream <24907641+FantasyDream@users.noreply.github.com>"
+    }
+  }
+}
