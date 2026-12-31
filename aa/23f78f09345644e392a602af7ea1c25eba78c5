@@ -1,0 +1,21 @@
+crates/winc-spring-endpoints/Cargo.toml
+  s_6edab233312622::t_49ec3155b431c9 1-14
+crates/winc-spring-endpoints/src/matcher.rs
+  s_6edab233312622::t_2bad2da0576667 1-464
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa23f78f09345644e392a602af7ea1c25eba78c5",
+  "prompts": {},
+  "sessions": {
+    "s_6edab233312622": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2caa1-c27f-79e3-9ffc-77819769f533",
+        "model": "codex/gpt-6.3-astra"
+      },
+      "human_author": "FantasyDream <24907641+FantasyDream@users.noreply.github.com>"
+    }
+  }
+}
