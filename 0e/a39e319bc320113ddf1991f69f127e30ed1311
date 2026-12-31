@@ -1,0 +1,106 @@
+.github/workflows/ci.yml
+  h_1cd0f22fd6a213 1-26
+.github/workflows/release.yml
+  h_1cd0f22fd6a213 1-77
+.gitignore
+  h_1cd0f22fd6a213 1-10
+LICENSE
+  h_1cd0f22fd6a213 1-21
+README.md
+  h_1cd0f22fd6a213 1-49
+README.zh-CN.md
+  h_1cd0f22fd6a213 1-49
+plugins/external-libraries/CHANGELOG.md
+  h_1cd0f22fd6a213 1-5
+plugins/external-libraries/LICENSE
+  h_1cd0f22fd6a213 1-21
+plugins/external-libraries/OVERVIEW.md
+  h_1cd0f22fd6a213 1-24
+plugins/external-libraries/README.md
+  h_1cd0f22fd6a213 1-28
+plugins/external-libraries/README.zh-CN.md
+  h_1cd0f22fd6a213 1-27
+plugins/external-libraries/archive_cache.py
+  h_1cd0f22fd6a213 1-497
+plugins/external-libraries/discover.py
+  h_1cd0f22fd6a213 1-1329
+plugins/external-libraries/icons/locate.svg
+  h_1cd0f22fd6a213 1-7
+plugins/external-libraries/locales/en-US.json
+  h_1cd0f22fd6a213 1-23
+plugins/external-libraries/locales/zh-CN.json
+  h_1cd0f22fd6a213 1-23
+plugins/external-libraries/main.py
+  h_1cd0f22fd6a213 1-1182
+plugins/external-libraries/plugin.json
+  h_1cd0f22fd6a213 1-104
+plugins/spring-endpoints/CHANGELOG.md
+  h_1cd0f22fd6a213 1-10
+plugins/spring-endpoints/LICENSE
+  h_1cd0f22fd6a213 1-21
+plugins/spring-endpoints/OVERVIEW.md
+  h_1cd0f22fd6a213 1-11
+plugins/spring-endpoints/README.md
+  h_1cd0f22fd6a213 1-23
+plugins/spring-endpoints/README.zh-CN.md
+  h_1cd0f22fd6a213 1-23
+plugins/spring-endpoints/locales/en-US.json
+  h_1cd0f22fd6a213 1-11
+plugins/spring-endpoints/locales/zh-CN.json
+  h_1cd0f22fd6a213 1-11
+plugins/spring-endpoints/main.py
+  h_1cd0f22fd6a213 1-1019
+plugins/spring-endpoints/plugin.json
+  h_1cd0f22fd6a213 1-61
+plugins/spring-endpoints/url_matcher.py
+  h_1cd0f22fd6a213 1-352
+plugins/type-navigation/CHANGELOG.md
+  h_1cd0f22fd6a213 1-11
+plugins/type-navigation/LICENSE
+  h_1cd0f22fd6a213 1-21
+plugins/type-navigation/OVERVIEW.md
+  h_1cd0f22fd6a213 1-8
+plugins/type-navigation/README.md
+  h_1cd0f22fd6a213 1-26
+plugins/type-navigation/README.zh-CN.md
+  h_1cd0f22fd6a213 1-26
+plugins/type-navigation/icons/impl.svg
+  h_1cd0f22fd6a213 1-5
+plugins/type-navigation/icons/mybatis-java.svg
+  h_1cd0f22fd6a213 1-6
+plugins/type-navigation/icons/mybatis-xml.svg
+  h_1cd0f22fd6a213 1-6
+plugins/type-navigation/icons/super.svg
+  h_1cd0f22fd6a213 1-5
+plugins/type-navigation/locales/en-US.json
+  h_1cd0f22fd6a213 1-16
+plugins/type-navigation/locales/zh-CN.json
+  h_1cd0f22fd6a213 1-16
+plugins/type-navigation/main.py
+  h_1cd0f22fd6a213 1-1201
+plugins/type-navigation/mybatis_nav.py
+  h_1cd0f22fd6a213 1-326
+plugins/type-navigation/plugin.json
+  h_1cd0f22fd6a213 1-73
+scripts/build_plugin.py
+  h_1cd0f22fd6a213 1-146
+scripts/pin_release.py
+  h_1cd0f22fd6a213 1-94
+tests/test_external_libraries.py
+  h_1cd0f22fd6a213 1-358
+tests/test_spring_endpoints.py
+  h_1cd0f22fd6a213 1-172
+tests/test_type_navigation.py
+  h_1cd0f22fd6a213 1-500
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ea39e319bc320113ddf1991f69f127e30ed1311",
+  "prompts": {},
+  "humans": {
+    "h_1cd0f22fd6a213": {
+      "author": "diwen.zhang <diwen.zhang@lkcoffee.com>"
+    }
+  }
+}
