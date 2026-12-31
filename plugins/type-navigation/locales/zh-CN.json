@@ -1,0 +1,16 @@
+{
+  "plugin.name": "接口与实现跳转",
+  "plugin.description": "基于标准 LSP 在行号栏显示可点击的 IDEA 风格图标，在接口/父类、实现类/重写方法以及 MyBatis Mapper XML 之间双向跳转。",
+  "setting.showImplementations.title": "显示实现类 / 重写图标",
+  "setting.showImplementations.description": "在接口、基类以及存在实现或重写的方法行号栏显示绿色向下跳转图标。",
+  "setting.showSupertypes.title": "显示父接口 / 父类图标",
+  "setting.showSupertypes.description": "在实现类及重写方法行号栏显示蓝色向上跳转图标，点击跳转到接口或父方法。",
+  "setting.showMyBatisXml.title": "显示 MyBatis Mapper ↔ XML 双向跳转图标",
+  "setting.showMyBatisXml.description": "在 Java/Kotlin Mapper 接口与 MyBatis XML 的 <mapper> / SQL 语句行首显示可点击跳转图标。",
+  "setting.ignoreRootObject.title": "忽略根类 java.lang.Object",
+  "setting.ignoreRootObject.description": "隐藏普通类默认继承 java.lang.Object 的向上跳转图标，只保留显式接口或父类。",
+  "setting.debounceMs.title": "编辑刷新防抖 (ms)",
+  "setting.debounceMs.description": "编辑文档后等待多少毫秒再刷新语言服务器跳转提示。",
+  "setting.maxSymbols.title": "单文件最大查询符号数",
+  "setting.maxSymbols.description": "每个文件最多向语言服务器查询多少个类/接口/方法声明。"
+}

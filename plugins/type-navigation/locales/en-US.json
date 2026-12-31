@@ -1,0 +1,16 @@
+{
+  "plugin.name": "Type & Implementation Navigation",
+  "plugin.description": "Show clickable IDEA-style gutter icons via standard LSP to jump between interfaces, supertypes, implementations, overridden methods, and MyBatis Mapper XMLs.",
+  "setting.showImplementations.title": "Show implementations gutter icon",
+  "setting.showImplementations.description": "Display a clickable gutter icon on interfaces, base types, and methods that have implementations or overrides.",
+  "setting.showSupertypes.title": "Show supertypes / interfaces gutter icon",
+  "setting.showSupertypes.description": "Display a clickable gutter icon on classes and overridden methods that implement or extend another type or method.",
+  "setting.showMyBatisXml.title": "Show MyBatis Mapper <-> XML gutter icons",
+  "setting.showMyBatisXml.description": "Display clickable gutter icons linking Java/Kotlin MyBatis Mapper interfaces & methods to <mapper> / SQL statements in XML files bidirectionally.",
+  "setting.ignoreRootObject.title": "Ignore root Object supertype",
+  "setting.ignoreRootObject.description": "Hide implicit java.lang.Object supertype hints on classes.",
+  "setting.debounceMs.title": "Refresh debounce (ms)",
+  "setting.debounceMs.description": "Delay after editing before re-querying the language server and MyBatis XML index.",
+  "setting.maxSymbols.title": "Max symbols per file",
+  "setting.maxSymbols.description": "Maximum number of types and methods queried per open document."
+}

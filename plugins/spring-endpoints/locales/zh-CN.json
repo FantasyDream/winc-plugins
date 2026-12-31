@@ -1,0 +1,11 @@
+{
+  "plugin.name": "Spring 端点查询",
+  "plugin.description": "基于标准 LSP workspace/symbol 与 AntPath URL 匹配，在侧栏与快捷键中快速查询并跳转到 Spring 接口方法。",
+  "setting.extraBasePaths.title": "额外上下文前缀",
+  "setting.extraBasePaths.description": "以逗号分隔的额外网关或上下文前缀（例如 /api,/gateway），在匹配粘贴的完整 URL 时参与剥离匹配。",
+  "setting.autoJumpSingle.title": "唯一匹配时直接跳转",
+  "setting.autoJumpSingle.description": "当输入的 URL 只唯一匹配到一个端点时，直接打开文件并跳转到对应方法。",
+  "page.endpoints.title": "Spring 端点",
+  "button.search-url.title": "按 URL 查询 Spring 端点",
+  "menu.search-url.title": "按 URL 查询 Spring 端点"
+}

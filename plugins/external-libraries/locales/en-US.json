@@ -1,0 +1,23 @@
+{
+  "plugin.name": "External Libraries",
+  "plugin.description": "Browse external project dependencies (Maven/Gradle/JDK, Cargo, Go, npm, Python) in the sidebar with archive reading, decompilation, and reverse locate.",
+  "page.libraries.title": "External Libraries",
+  "menu.locate.title": "Locate in External Libraries",
+  "button.locate.title": "Locate in External Libraries",
+  "setting.autoReveal.title": "Auto-locate active dependency file",
+  "setting.autoReveal.description": "Automatically expand and select the active editor file in External Libraries when it belongs to a dependency.",
+  "setting.compactPackages.title": "Compact middle packages",
+  "setting.compactPackages.description": "Collapse single-child directory and Java package chains into one row.",
+  "setting.preferSources.title": "Prefer attached sources over decompilation",
+  "setting.preferSources.description": "Open matching files from -sources.jar or JDK src.zip instead of decompiling .class files when available.",
+  "setting.enableJava.title": "Java (Maven / Gradle / JDK)",
+  "setting.enableJava.description": "Discover Maven, Gradle, and JDK libraries including .jar and .jmod archives.",
+  "setting.enableRust.title": "Rust (Cargo)",
+  "setting.enableRust.description": "Discover external Cargo crate dependencies from Cargo.toml.",
+  "setting.enableGo.title": "Go Modules",
+  "setting.enableGo.description": "Discover external Go module dependencies via go list.",
+  "setting.enableNode.title": "Node.js (npm)",
+  "setting.enableNode.description": "Discover packages in node_modules.",
+  "setting.enablePython.title": "Python (venv / site-packages)",
+  "setting.enablePython.description": "Discover installed Python packages and standard library modules."
+}

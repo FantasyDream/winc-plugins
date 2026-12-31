@@ -1,0 +1,23 @@
+{
+  "plugin.name": "外部依赖",
+  "plugin.description": "在侧栏中浏览项目外部依赖（Maven/Gradle/JDK、Cargo、Go、npm、Python），支持归档源码读取、字节码反编译与反向定位。",
+  "page.libraries.title": "外部依赖",
+  "menu.locate.title": "在外部依赖中定位",
+  "button.locate.title": "在外部依赖中定位",
+  "setting.autoReveal.title": "自动定位当前外部依赖文件",
+  "setting.autoReveal.description": "切换到属于外部依赖的编辑标签时，自动在外部依赖树中展开并选中对应条目。",
+  "setting.compactPackages.title": "折叠单子级包与目录",
+  "setting.compactPackages.description": "将连续只有一个子目录或子包的路径合并显示为一行。",
+  "setting.preferSources.title": "优先打开附属源码包",
+  "setting.preferSources.description": "打开 .class 条目时，如有配对的 -sources.jar 或 JDK src.zip，优先打开对应源码而非反编译。",
+  "setting.enableJava.title": "Java（Maven / Gradle / JDK）",
+  "setting.enableJava.description": "发现 Maven、Gradle 与 JDK 外部依赖，支持 .jar / .jmod 归档浏览。",
+  "setting.enableRust.title": "Rust（Cargo）",
+  "setting.enableRust.description": "通过 Cargo.toml 发现外部 Cargo crate 依赖。",
+  "setting.enableGo.title": "Go Modules",
+  "setting.enableGo.description": "通过 go list 发现外部 Go 模块依赖。",
+  "setting.enableNode.title": "Node.js（npm）",
+  "setting.enableNode.description": "扫描 node_modules 中的外部包。",
+  "setting.enablePython.title": "Python（venv / site-packages）",
+  "setting.enablePython.description": "发现当前虚拟环境或 Python 的已安装包与标准库。"
+}

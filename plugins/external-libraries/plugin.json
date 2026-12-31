@@ -1,0 +1,158 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "fantasydream.external-libraries",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "version": "0.1.0",
+  "winc": ">=0.4.0",
+  "license": "MIT",
+  "categories": [
+    "tools",
+    "languages"
+  ],
+  "permissions": [
+    {
+      "kind": "file",
+      "scope": "all"
+    },
+    "process"
+  ],
+  "main": {
+    "command": {
+      "macos": "${plugin:dir}/.winc-bin/winc-external-libraries",
+      "linux": "${plugin:dir}/.winc-bin/winc-external-libraries",
+      "windows": "${plugin:dir}/.winc-bin/winc-external-libraries.exe"
+    },
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "binaries": {
+      "macos-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-macos-arm64-native.zip",
+        "sha256": "3af22439335b4aa54f93c6b81921da4a7c5c5e0757c49971925fcd5106b73871",
+        "size": 8442795
+      },
+      "macos-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-macos-x64-native.zip",
+        "sha256": "2f782efc484beba54244b09e432ba3fa2cea8d9b240cbdda156f005599ad6e4e",
+        "size": 9010439
+      },
+      "linux-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-linux-arm64-native.zip",
+        "sha256": "46e61d03362ed173dbb36a28464abfa579cc394e59f1bb99c59658cb115543ca",
+        "size": 21046570
+      },
+      "linux-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-linux-x64-native.zip",
+        "sha256": "6f4c7403d4d37a1bc27e32f2297dd6061532fe7739e86f70e08f7b825e568a48",
+        "size": 21953426
+      },
+      "windows-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-windows-arm64-native.zip",
+        "sha256": "3604558384459b9f4bcd408884217f3d4b405f8f634619869b9d419c37302de7",
+        "size": 9094962
+      },
+      "windows-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-windows-x64-native.zip",
+        "sha256": "4a95708de32bb45ab336f4c90811b000349c4dae17aee41739a98566e8e55132",
+        "size": 9353947
+      }
+    }
+  },
+  "contributes": {
+    "settings": [
+      {
+        "key": "autoReveal",
+        "title": "%setting.autoReveal.title%",
+        "description": "%setting.autoReveal.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "compactPackages",
+        "title": "%setting.compactPackages.title%",
+        "description": "%setting.compactPackages.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "preferSources",
+        "title": "%setting.preferSources.title%",
+        "description": "%setting.preferSources.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enableJava",
+        "title": "%setting.enableJava.title%",
+        "description": "%setting.enableJava.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enableRust",
+        "title": "%setting.enableRust.title%",
+        "description": "%setting.enableRust.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enableGo",
+        "title": "%setting.enableGo.title%",
+        "description": "%setting.enableGo.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enableNode",
+        "title": "%setting.enableNode.title%",
+        "description": "%setting.enableNode.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "enablePython",
+        "title": "%setting.enablePython.title%",
+        "description": "%setting.enablePython.description%",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "pages": [
+      {
+        "id": "libraries",
+        "title": "%page.libraries.title%",
+        "where": "section",
+        "icon": "winc:archive"
+      }
+    ],
+    "menus": [
+      {
+        "command": "main:fantasydream.external-libraries.locate",
+        "where": [
+          "tab",
+          "editor"
+        ],
+        "title": "%menu.locate.title%",
+        "icon": "winc:search"
+      }
+    ],
+    "buttons": [
+      {
+        "command": "main:fantasydream.external-libraries.locate",
+        "where": "sidebar",
+        "title": "%button.locate.title%",
+        "icon": "winc:archive"
+      }
+    ]
+  },
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ]
+}

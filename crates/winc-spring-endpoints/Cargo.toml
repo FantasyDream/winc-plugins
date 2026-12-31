@@ -1,0 +1,14 @@
+[package]
+name = "winc-spring-endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "winc-spring-endpoints"
+path = "src/main.rs"
+
+[dependencies]
+regex.workspace = true
+serde_json.workspace = true
+winc-plugin-rpc = { path = "../winc-plugin-rpc" }

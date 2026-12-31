@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+build/
+dist/
+*.spec
+.DS_Store
+.winc-bin/
+target/

@@ -1,0 +1,133 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "fantasydream.type-navigation",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "version": "0.2.0",
+  "winc": ">=0.4.0",
+  "license": "MIT",
+  "categories": [
+    "languages",
+    "tools"
+  ],
+  "permissions": [
+    {
+      "kind": "file",
+      "scope": "all"
+    },
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/winc-type-navigation"
+    },
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/winc-type-navigation.exe"
+    }
+  ],
+  "main": {
+    "command": {
+      "macos": "${plugin:dir}/.winc-bin/winc-type-navigation",
+      "linux": "${plugin:dir}/.winc-bin/winc-type-navigation",
+      "windows": "${plugin:dir}/.winc-bin/winc-type-navigation.exe"
+    },
+    "platforms": [
+      "macos",
+      "linux",
+      "windows"
+    ],
+    "binaries": {
+      "macos-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-macos-arm64-native.zip",
+        "sha256": "6e5b2b6053efae1ebaee295055058a033d057bca70c02de066c7ede335b30493",
+        "size": 8334520
+      },
+      "macos-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-macos-x64-native.zip",
+        "sha256": "113271f0fbf042fab0eee03f5c1e559e581095f4cfc357fe65244ce8b0f47263",
+        "size": 8901584
+      },
+      "linux-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-linux-arm64-native.zip",
+        "sha256": "1ef142f4cd093138bb1af8d4cd277a49e2211a33367f63146150b388200f67bf",
+        "size": 20807538
+      },
+      "linux-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-linux-x64-native.zip",
+        "sha256": "cef13f7397a1828ab448398809f0cd35d9ed19e1e18027bad25e570450e0a1b6",
+        "size": 21697413
+      },
+      "windows-arm64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-windows-arm64-native.zip",
+        "sha256": "fcc19ae784e2d9f361bfc922c232b618adcb8dbd518e1f478e52aafb540a551a",
+        "size": 8966277
+      },
+      "windows-x64": {
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-windows-x64-native.zip",
+        "sha256": "c13b2c8e0aa79563fe59956358c08655333b3fd0372d2b37e41662a13ecb69f0",
+        "size": 9218752
+      }
+    },
+    "documents": [
+      "*"
+    ]
+  },
+  "contributes": {
+    "settings": [
+      {
+        "key": "showImplementations",
+        "title": "%setting.showImplementations.title%",
+        "description": "%setting.showImplementations.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showSupertypes",
+        "title": "%setting.showSupertypes.title%",
+        "description": "%setting.showSupertypes.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showMyBatisXml",
+        "title": "%setting.showMyBatisXml.title%",
+        "description": "%setting.showMyBatisXml.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "ignoreRootObject",
+        "title": "%setting.ignoreRootObject.title%",
+        "description": "%setting.ignoreRootObject.description%",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "debounceMs",
+        "title": "%setting.debounceMs.title%",
+        "description": "%setting.debounceMs.description%",
+        "type": "number",
+        "integer": true,
+        "default": 350,
+        "min": 100,
+        "max": 3000
+      },
+      {
+        "key": "maxSymbols",
+        "title": "%setting.maxSymbols.title%",
+        "description": "%setting.maxSymbols.description%",
+        "type": "number",
+        "integer": true,
+        "default": 80,
+        "min": 10,
+        "max": 300
+      }
+    ]
+  },
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ]
+}
