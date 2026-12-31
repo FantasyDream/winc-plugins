@@ -20,7 +20,7 @@ use mybatis::{MyBatisIndex, MyBatisMapperXml, extract_mapper_locations, read_pac
 
 const MAX_CONCURRENT_LSP: usize = 6;
 const MAX_PICK_ITEMS: usize = 1000;
-const RETRY_DELAYS_MS: &[u64] = &[1000, 2500, 5000];
+const RETRY_DELAYS_MS: &[u64] = &[1000, 2000, 3500, 5000, 8000, 12000];
 
 fn is_type_kind(kind: u64) -> bool {
     matches!(kind, 5 | 10 | 11 | 23)
@@ -408,6 +408,38 @@ fn read_single_line(path: &str, line_1: usize) -> String {
         }
     }
     String::new()
+}
+
+fn find_ident_col_0(line_text: &str, sym_name: &str) -> Option<usize> {
+    let base = sym_name
+        .split('(')
+        .next()
+        .unwrap_or("")
+        .split('<')
+        .next()
+        .unwrap_or("")
+        .trim();
+    if base.is_empty() {
+        return None;
+    }
+    let mut search_from = 0;
+    while let Some(rel_idx) = line_text[search_from..].find(base) {
+        let start = search_from + rel_idx;
+        let end = start + base.len();
+        let prev_ok = line_text[..start]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric() && c != '_');
+        let next_ok = line_text[end..]
+            .chars()
+            .next()
+            .is_none_or(|c| !c.is_alphanumeric() && c != '_');
+        if prev_ok && next_ok {
+            return Some(line_text[..start].encode_utf16().count());
+        }
+        search_from = start + 1;
+    }
+    None
 }
 
 struct State {
@@ -1064,18 +1096,7 @@ impl TypeNavApp {
             if settings.show_mybatis_xml && is_jvm {
                 self.emit_fallback_mybatis_decorations(doc_id, revision, epoch, &doc_path, &locale);
             }
-            if retry_count < RETRY_DELAYS_MS.len() && self.is_current(doc_id, epoch) {
-                let delay = RETRY_DELAYS_MS[retry_count];
-                {
-                    let mut st = self.state.write().unwrap();
-                    if let Some(cur) = st.docs.get_mut(&doc_id)
-                        && cur.epoch == epoch
-                    {
-                        cur.retry_count += 1;
-                    }
-                }
-                self.schedule_refresh(doc_id, delay);
-            }
+            self.maybe_schedule_retry(doc_id, epoch, retry_count);
             return;
         }
 
@@ -1109,6 +1130,9 @@ impl TypeNavApp {
                 .and_then(|r| r.get("symbols"))
                 .and_then(|s| s.as_array())
             {
+                let file_lines: Vec<String> = fs::read_to_string(&doc_path)
+                    .map(|text| text.lines().map(str::to_owned).collect())
+                    .unwrap_or_default();
                 for s in raw_syms {
                     let Some(skind) = s.get("kind").and_then(|v| v.as_str()) else {
                         continue;
@@ -1119,17 +1143,23 @@ impl TypeNavApp {
                     let Some(line_1) = s.get("line").and_then(|v| v.as_u64()) else {
                         continue;
                     };
+                    let name = s
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_owned();
                     let col_1 = s.get("column").and_then(|v| v.as_u64()).unwrap_or(1);
                     if line_1 >= 1 && col_1 >= 1 {
+                        let line_0 = (line_1 - 1) as usize;
+                        let col_0 = file_lines
+                            .get(line_0)
+                            .and_then(|lt| find_ident_col_0(lt, &name))
+                            .unwrap_or((col_1 - 1) as usize);
                         candidates.push(SymbolCandidate {
-                            name: s
-                                .get("name")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("")
-                                .to_owned(),
+                            name,
                             is_type: skind == "type",
-                            line_0: (line_1 - 1) as usize,
-                            col_0: (col_1 - 1) as usize,
+                            line_0,
+                            col_0,
                             container: s
                                 .get("container")
                                 .and_then(|v| v.as_str())
@@ -1159,6 +1189,9 @@ impl TypeNavApp {
                     "winc/setDecorations",
                     json!({"document": doc_id, "revision": revision, "items": []}),
                 );
+            }
+            if need_lsp {
+                self.maybe_schedule_retry(doc_id, epoch, retry_count);
             }
             return;
         }
@@ -1289,6 +1322,10 @@ impl TypeNavApp {
             return;
         }
 
+        let has_lsp_targets = line_targets
+            .keys()
+            .any(|(kind, _)| kind == "impl" || kind == "sup");
+
         self.state
             .write()
             .unwrap()
@@ -1298,6 +1335,25 @@ impl TypeNavApp {
             "winc/setDecorations",
             json!({"document": doc_id, "revision": revision, "items": deco_items}),
         );
+
+        if need_lsp && !has_lsp_targets {
+            self.maybe_schedule_retry(doc_id, epoch, retry_count);
+        }
+    }
+
+    fn maybe_schedule_retry(self: &Arc<Self>, doc_id: u64, epoch: u64, retry_count: usize) {
+        if retry_count < RETRY_DELAYS_MS.len() && self.is_current(doc_id, epoch) {
+            let delay = RETRY_DELAYS_MS[retry_count];
+            {
+                let mut st = self.state.write().unwrap();
+                if let Some(cur) = st.docs.get_mut(&doc_id)
+                    && cur.epoch == epoch
+                {
+                    cur.retry_count += 1;
+                }
+            }
+            self.schedule_refresh(doc_id, delay);
+        }
     }
 
     fn open_target(&self, target: &JumpTarget, doc_remote: Option<&RemoteRef>) {
@@ -1461,21 +1517,37 @@ impl TypeNavApp {
                 true
             }
             "winc/workspaceChanged" => {
-                {
+                let ids: Vec<u64> = {
                     let mut st = self.state.write().unwrap();
                     (st.workspace_root, st.workspace_remote) = apply_workspace_ref(&params);
-                }
+                    for doc in st.docs.values_mut() {
+                        doc.epoch += 1;
+                        doc.retry_count = 0;
+                    }
+                    st.docs.keys().copied().collect()
+                };
                 self.mybatis.invalidate_all();
+                for did in ids {
+                    self.schedule_refresh(did, 150);
+                }
                 true
             }
             "winc/foldersChanged" => {
-                {
+                let ids: Vec<u64> = {
                     let mut st = self.state.write().unwrap();
                     if let Some(folders) = params.get("folders") {
                         st.extra_folders = apply_folders(folders);
                     }
-                }
+                    for doc in st.docs.values_mut() {
+                        doc.epoch += 1;
+                        doc.retry_count = 0;
+                    }
+                    st.docs.keys().copied().collect()
+                };
                 self.mybatis.invalidate_all();
+                for did in ids {
+                    self.schedule_refresh(did, 150);
+                }
                 true
             }
             "winc/documentSaved" => {
@@ -1492,19 +1564,16 @@ impl TypeNavApp {
                         || lower.ends_with(".kt")
                         || lower.ends_with(".kts")
                     {
-                        let xml_ids: Vec<u64> = self
-                            .state
-                            .read()
-                            .unwrap()
-                            .docs
-                            .iter()
-                            .filter(|(_, d)| {
-                                d.language == "xml" || d.path.to_ascii_lowercase().ends_with(".xml")
-                            })
-                            .map(|(&id, _)| id)
-                            .collect();
-                        for did in xml_ids {
-                            self.schedule_refresh(did, 80);
+                        let ids: Vec<u64> = {
+                            let mut st = self.state.write().unwrap();
+                            for doc in st.docs.values_mut() {
+                                doc.epoch += 1;
+                                doc.retry_count = 0;
+                            }
+                            st.docs.keys().copied().collect()
+                        };
+                        for did in ids {
+                            self.schedule_refresh(did, 150);
                         }
                     }
                 }
@@ -1575,7 +1644,19 @@ impl TypeNavApp {
                 if let Some(doc_id) = params.get("document").and_then(|v| v.as_u64()) {
                     let should_run = {
                         let mut st = self.state.write().unwrap();
-                        let has_targets = st.doc_targets.contains_key(&doc_id);
+                        let need_lsp = st.settings.show_implementations || st.settings.show_supertypes;
+                        let is_jvm = st.docs.get(&doc_id).is_some_and(|d| {
+                            matches!(d.language.as_str(), "java" | "kotlin")
+                                || d.path.to_ascii_lowercase().ends_with(".java")
+                                || d.path.to_ascii_lowercase().ends_with(".kt")
+                        });
+                        let has_targets = st.doc_targets.get(&doc_id).is_some_and(|(_, map)| {
+                            if is_jvm && need_lsp {
+                                map.keys().any(|(k, _)| k == "impl" || k == "sup")
+                            } else {
+                                !map.is_empty()
+                            }
+                        });
                         if let Some(doc) = st.docs.get_mut(&doc_id)
                             && !has_targets
                         {
@@ -1671,5 +1752,9 @@ mod tests {
         assert_eq!(tloc, Some((3, 18)));
         assert_eq!(meths["selectById"].0, 4);
         assert_eq!(meths["insertOne"].0, 5);
+        assert_eq!(
+            find_ident_col_0("public class GreeterImpl implements Greeter {", "GreeterImpl"),
+            Some(13)
+        );
     }
 }

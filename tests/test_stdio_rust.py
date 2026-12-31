@@ -347,6 +347,89 @@ class RustPluginStdioTests(unittest.TestCase):
             proc.stdout.close()
             self.assertEqual(proc.returncode, 0)
 
+    def test_type_navigation_retries_when_lsp_warms_up(self) -> None:
+        exe = find_bin("winc-type-navigation")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            iface = ws / "src" / "main" / "java" / "demo" / "Greeter.java"
+            impl = ws / "src" / "main" / "java" / "demo" / "GreeterImpl.java"
+            iface.parent.mkdir(parents=True)
+            iface.write_text("package demo;\npublic interface Greeter {\n    String hi(String name);\n}\n", encoding="utf-8")
+            impl.write_text("package demo;\npublic class GreeterImpl implements Greeter {\n    public String hi(String name) { return name; }\n}\n", encoding="utf-8")
+
+            proc = subprocess.Popen(
+                [str(exe)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            assert proc.stdin and proc.stdout and proc.stderr
+            outgoing: list[dict] = []
+            got_impl_deco = threading.Event()
+            sym_calls = [0]
+
+            def responder() -> None:
+                while True:
+                    headers: dict[str, str] = {}
+                    while True:
+                        line = proc.stdout.readline()
+                        if not line:
+                            return
+                        if line in (b"\r\n", b"\n"):
+                            break
+                        if b":" in line:
+                            k, v = line.decode("ascii").split(":", 1)
+                            headers[k.strip().lower()] = v.strip()
+                    length = int(headers.get("content-length") or 0)
+                    if not length:
+                        return
+                    msg = json.loads(proc.stdout.read(length))
+                    outgoing.append(msg)
+                    m = msg.get("method")
+                    rid = msg.get("id")
+                    p = msg.get("params") or {}
+                    if m == "winc/lspServers":
+                        proc.stdin.write(encode_msg({"jsonrpc": "2.0", "id": rid, "result": {"servers": [{"name": "java-analyzer", "encoding": "utf-16"}]}}))
+                        proc.stdin.flush()
+                    elif m == "winc/lspRequest":
+                        lsp_m = p.get("method")
+                        res: object = []
+                        if lsp_m == "textDocument/documentSymbol":
+                            sym_calls[0] += 1
+                            res = [
+                                {
+                                    "name": "Greeter",
+                                    "kind": 11,
+                                    "location": {"uri": iface.as_uri(), "range": {"start": {"line": 1, "character": 17}}},
+                                }
+                            ]
+                        elif lsp_m == "textDocument/implementation" and sym_calls[0] >= 2:
+                            res = [{"uri": impl.as_uri(), "range": {"start": {"line": 1, "character": 13}}}]
+                        proc.stdin.write(encode_msg({"jsonrpc": "2.0", "id": rid, "result": {"result": res, "server": "java-analyzer", "encoding": "utf-16"}}))
+                        proc.stdin.flush()
+                    elif m == "winc/setDecorations":
+                        items = p.get("items") or []
+                        if any(it.get("id") == "impl:2" for it in items):
+                            got_impl_deco.set()
+
+            t = threading.Thread(target=responder, daemon=True)
+            t.start()
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/initialize", "params": {"locale": "zh-CN", "workspace": {"path": str(ws)}}}))
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/documentOpened", "params": {"document": 11, "revision": 1, "path": str(iface), "remote": None, "language": "java"}}))
+            proc.stdin.flush()
+
+            self.assertTrue(got_impl_deco.wait(timeout=5.0))
+            self.assertGreaterEqual(sym_calls[0], 2)
+
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/exit", "params": {}}))
+            proc.stdin.flush()
+            proc.stdin.close()
+            proc.wait(timeout=5)
+            t.join(timeout=2)
+            proc.stderr.close()
+            proc.stdout.close()
+            self.assertEqual(proc.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
