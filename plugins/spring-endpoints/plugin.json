@@ -39,34 +39,34 @@
     ],
     "binaries": {
       "macos-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-macos-arm64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-macos-arm64-native.zip",
         "sha256": "0bb7ea4f7e25b59b0fc04fc204be5d2eb13e16b880c5f87702c57bc792724de6",
         "size": 709449
       },
       "macos-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-macos-x64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-macos-x64-native.zip",
         "sha256": "e7d2979aabbf402eda706e98db38047e780d3ac5d3007a4453537b2499affdc2",
         "size": 744993
       },
       "linux-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-linux-arm64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-linux-arm64-native.zip",
         "sha256": "d02ac9ebbdcbfa22bcdc40a8c1c89a69eb3d9038f8ed2124eb1bdfc5451ea72e",
         "size": 708184
       },
       "linux-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-linux-x64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-linux-x64-native.zip",
         "sha256": "b425a691336d590404174e565d85cd715bfbc400262758577a01a157b69a1647",
         "size": 757384
       },
       "windows-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-windows-arm64-native.zip",
-        "sha256": "e97a9c942bda48d2e2ee80d41f90b210387c87ed6c6b4eca496add8705504c70",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-windows-arm64-native.zip",
+        "sha256": "c16302f0479a2fc60085d8c47eed501e0d2e19d78fa1a44f9f73228129b2c1e5",
         "size": 606055
       },
       "windows-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-spring-endpoints-0.2.0-windows-x64-native.zip",
-        "sha256": "1c215e50f8b1241aa880ddaa61a6e47693aa9947a9809233b1dc1e4de1c13c84",
-        "size": 653481
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-spring-endpoints-0.2.0-windows-x64-native.zip",
+        "sha256": "c72be9b81f92ae82752d7f2ca6c119c2ce1d0f8c8cb7024f5df3818b2b9f9cdf",
+        "size": 653482
       }
     },
     "documents": [

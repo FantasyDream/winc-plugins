@@ -39,34 +39,34 @@
     ],
     "binaries": {
       "macos-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-macos-arm64-native.zip",
-        "sha256": "2ee93f244a32954e4a3ce3e2a21e6e3ac3cf724a3c8582301b8ea55f2ce8d1e0",
-        "size": 709541
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-macos-arm64-native.zip",
+        "sha256": "3154a86c2f3f3197cc75fe4ab009be9d0b29b754462560a68443b371d0aaf562",
+        "size": 711013
       },
       "macos-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-macos-x64-native.zip",
-        "sha256": "b03dcf511d128f5e013743607a8c4685e43701546d538b0d2c086647c3830357",
-        "size": 746212
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-macos-x64-native.zip",
+        "sha256": "7082cad8b6d78ad134741d442bb221f0e68284cbc40388081eb8e1133a414c78",
+        "size": 747887
       },
       "linux-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-linux-arm64-native.zip",
-        "sha256": "203d14a9421dff195993d478f13495f3e396370df7af04bb3683e7d4891aec6b",
-        "size": 710162
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-linux-arm64-native.zip",
+        "sha256": "f91b110799f056c65bea3b7e4ba83dccae37bf28ac4c814c503546b05c2066d4",
+        "size": 712153
       },
       "linux-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-linux-x64-native.zip",
-        "sha256": "94feac979ab8b09bf441d0d307fa471fbd9ed64fc0f7e4b3e277455c3296c443",
-        "size": 759793
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-linux-x64-native.zip",
+        "sha256": "31fb11b122f3a8a5cd82d81f85a2618952f955cc356c7771415e8f95ac33e2b5",
+        "size": 761470
       },
       "windows-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-windows-arm64-native.zip",
-        "sha256": "029c819d4561b44428c725aa76dce67d413d94f195403cedd295107154192847",
-        "size": 609118
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-windows-arm64-native.zip",
+        "sha256": "6c6e0acb8bf64b11c45aa92bc7e0bddb5ed9413f96c243c2bd11b4ea0bc6fc71",
+        "size": 611517
       },
       "windows-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-type-navigation-0.2.0-windows-x64-native.zip",
-        "sha256": "fdf51b084f7c51903c123f5915711bbffd9153e0a05c35fef4bdeafb8bdc93c3",
-        "size": 657293
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-type-navigation-0.2.0-windows-x64-native.zip",
+        "sha256": "cd63a15558edc299d71d70e58e8fd83862d1380dc3575db190b0e94e12adb2de",
+        "size": 659714
       }
     },
     "documents": [

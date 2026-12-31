@@ -32,33 +32,33 @@
     ],
     "binaries": {
       "macos-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-macos-arm64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-macos-arm64-native.zip",
         "sha256": "ba442dc462de9bfbe34566af679becd43aa742289589d98e74f11c0b04465af6",
         "size": 893651
       },
       "macos-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-macos-x64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-macos-x64-native.zip",
         "sha256": "89123a73f040a984b726a9eed7faa3c60819cacfc589b833dc83abc6cf645f51",
         "size": 938311
       },
       "linux-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-linux-arm64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-linux-arm64-native.zip",
         "sha256": "ea50994bfe6cc70231a03696f753e37dce30c5335e3af195aac1457b4629873f",
         "size": 888404
       },
       "linux-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-linux-x64-native.zip",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-linux-x64-native.zip",
         "sha256": "e0eee23e89e4752c280f96485e3687ac87d5e91055265d4ef30c595e105ab15c",
         "size": 951289
       },
       "windows-arm64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-windows-arm64-native.zip",
-        "sha256": "c822fe120902f9dadcfd21717afcf38ac95310093f09f0053449e25fa9d279b5",
-        "size": 817683
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-windows-arm64-native.zip",
+        "sha256": "5ebf1390c6864b7f3900638f28b6cdfeb6b71ddd36a3a666fd1bdaa006d9b66d",
+        "size": 817682
       },
       "windows-x64": {
-        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.0/winc-external-libraries-0.1.0-windows-x64-native.zip",
-        "sha256": "cc543a7235e7793adab7d9e0350efd638e75942ab5b5beef8c0a058b6935744e",
+        "url": "https://github.com/FantasyDream/winc-plugins/releases/download/v0.1.1/winc-external-libraries-0.1.0-windows-x64-native.zip",
+        "sha256": "f479d97915b8f43f7019c93a2cd02286971d404c8087eb766bff6ce47fa3bde4",
         "size": 876226
       }
     }
