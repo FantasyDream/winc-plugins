@@ -1,0 +1,16 @@
+crates/winc-type-navigation/src/main.rs
+  h_25211a93957693 23,413-444,1099,1133-1135,1146-1150,1153-1157,1159,1161-1162,1193-1195,1325-1328,1338-1356,1520,1523-1528,1530-1532,1536,1541-1546,1548-1550,1567-1576,1647-1659,1755-1758
+tests/test_stdio_rust.py
+  h_25211a93957693 350-432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d0e96d876d54a4e65bc838cecfaa61798ec41f1",
+  "prompts": {},
+  "humans": {
+    "h_25211a93957693": {
+      "author": "FantasyDream <24907641+FantasyDream@users.noreply.github.com>"
+    }
+  }
+}
