@@ -204,6 +204,19 @@ class RustPluginStdioTests(unittest.TestCase):
             self.assertEqual(open_msg["params"]["origin"], "workspace")
             self.assertTrue(open_msg["params"]["readOnly"])
 
+            # Verify clicking "open_http" generates a temporary .http file and opens it editable in Winc
+            got_open.clear()
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/click", "params": {"page": "endpoints", "tab": 1, "id": "open_http"}}))
+            proc.stdin.flush()
+            self.assertTrue(got_open.wait(timeout=5.0))
+            http_open_msg = [m for m in outgoing if m.get("method") == "winc/openFile"][-1]
+            http_path = Path(http_open_msg["params"]["path"])
+            self.assertEqual(http_path.suffix, ".http")
+            self.assertTrue(http_path.is_file())
+            self.assertNotIn("readOnly", http_open_msg["params"])
+            http_text = http_path.read_text(encoding="utf-8")
+            self.assertIn("http://localhost:8080/", http_text)
+
             proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/exit", "params": {}}))
             proc.stdin.flush()
             proc.stdin.close()
@@ -420,6 +433,115 @@ class RustPluginStdioTests(unittest.TestCase):
 
             self.assertTrue(got_impl_deco.wait(timeout=5.0))
             self.assertGreaterEqual(sym_calls[0], 2)
+
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/exit", "params": {}}))
+            proc.stdin.flush()
+            proc.stdin.close()
+            proc.wait(timeout=5)
+            t.join(timeout=2)
+            proc.stderr.close()
+            proc.stdout.close()
+            self.assertEqual(proc.returncode, 0)
+
+    def test_spring_endpoints_constant_module_and_open_http(self) -> None:
+        exe = find_bin("winc-spring-endpoints")
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            mod_dir = ws / "order-api"
+            const_file = mod_dir / "src" / "main" / "java" / "com" / "example" / "ApiUrlConstants.java"
+            ctrl_file = mod_dir / "src" / "main" / "java" / "com" / "example" / "OrderController.java"
+            app_yml = mod_dir / "src" / "main" / "resources" / "application.yml"
+            for p in (const_file, ctrl_file, app_yml):
+                p.parent.mkdir(parents=True, exist_ok=True)
+            (mod_dir / "pom.xml").write_text("<project/>", encoding="utf-8")
+            app_yml.write_text("server:\n  port: 9091\n", encoding="utf-8")
+            const_file.write_text(
+                'package com.example;\npublic interface ApiUrlConstants {\n    String ADMIN = "/resource/orders";\n}\n',
+                encoding="utf-8",
+            )
+            ctrl_file.write_text(
+                "package com.example;\n"
+                "import org.springframework.web.bind.annotation.*;\n"
+                "@RestController\n"
+                '@RequestMapping(ApiUrlConstants.ADMIN + "/settlement")\n'
+                "public class OrderController {\n"
+                '    @PostMapping("/list")\n'
+                "    public String list() { return \"\"; }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+
+            proc = subprocess.Popen(
+                [str(exe)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            assert proc.stdin and proc.stdout and proc.stderr
+            outgoing: list[dict] = []
+            got_resolved_tree = threading.Event()
+            got_open_http = threading.Event()
+
+            def responder() -> None:
+                while True:
+                    headers: dict[str, str] = {}
+                    while True:
+                        line = proc.stdout.readline()
+                        if not line:
+                            return
+                        if line in (b"\r\n", b"\n"):
+                            break
+                        if b":" in line:
+                            k, v = line.decode("ascii").split(":", 1)
+                            headers[k.strip().lower()] = v.strip()
+                    length = int(headers.get("content-length") or 0)
+                    if not length:
+                        return
+                    msg = json.loads(proc.stdout.read(length))
+                    outgoing.append(msg)
+                    m = msg.get("method")
+                    rid = msg.get("id")
+                    p = msg.get("params") or {}
+                    if m == "winc/lspServers":
+                        proc.stdin.write(encode_msg({"jsonrpc": "2.0", "id": rid, "result": {"servers": [{"name": "java-analyzer", "encoding": "utf-16"}]}}))
+                        proc.stdin.flush()
+                    elif m == "winc/lspRequest" and p.get("method") == "workspace/symbol":
+                        res = [
+                            {
+                                "name": "POST /settlement/list",
+                                "containerName": "OrderController",
+                                "location": {"uri": ctrl_file.as_uri(), "range": {"start": {"line": 6, "character": 18}}},
+                            }
+                        ]
+                        proc.stdin.write(encode_msg({"jsonrpc": "2.0", "id": rid, "result": {"result": res, "server": "java-analyzer", "encoding": "utf-16"}}))
+                        proc.stdin.flush()
+                    elif m in ("winc/render", "winc/update"):
+                        dump = json.dumps(p, ensure_ascii=False)
+                        if "/resource/orders/settlement/list" in dump and "mod:order-api" in dump:
+                            got_resolved_tree.set()
+                    elif m == "winc/openFile" and str(p.get("path") or "").endswith(".http"):
+                        got_open_http.set()
+
+            t = threading.Thread(target=responder, daemon=True)
+            t.start()
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/initialize", "params": {"locale": "zh-CN", "workspace": {"path": str(ws)}}}))
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/pageOpened", "params": {"page": "endpoints", "tab": 1}}))
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/documentOpened", "params": {"document": 7, "revision": 1, "path": str(ctrl_file), "remote": None, "language": "java"}}))
+            proc.stdin.flush()
+
+            self.assertTrue(got_resolved_tree.wait(timeout=5.0))
+            proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/click", "params": {"page": "endpoints", "tab": 1, "id": "open_http"}}))
+            proc.stdin.flush()
+            self.assertTrue(got_open_http.wait(timeout=5.0))
+
+            open_http_msg = [m for m in outgoing if m.get("method") == "winc/openFile"][-1]
+            http_path = Path(open_http_msg["params"]["path"])
+            self.assertTrue(http_path.is_file())
+            self.assertEqual(open_http_msg["params"]["line"], 2)
+            self.assertNotIn("readOnly", open_http_msg["params"])
+            content = http_path.read_text(encoding="utf-8")
+            self.assertIn("POST http://localhost:9091/resource/orders/settlement/list", content)
+            self.assertIn("Content-Type: application/json", content)
 
             proc.stdin.write(encode_msg({"jsonrpc": "2.0", "method": "winc/exit", "params": {}}))
             proc.stdin.flush()

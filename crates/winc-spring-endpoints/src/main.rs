@@ -1,8 +1,11 @@
-//! LSP-powered Spring Endpoints plugin for Winc.
+//! LSP-powered Spring Endpoints plugin for Winc with module grouping, URL matching, and native `.http` generation.
 
 mod matcher;
+mod resolver;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fs;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, RwLock};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -15,11 +18,17 @@ use winc_plugin_rpc::{
 };
 
 use matcher::{EndpointRecord, MatchResult, match_endpoints, normalize_url_path};
+use resolver::{
+    EndpointDetail, SourceEnricher, detail_key, format_http_file_content, format_request_line,
+};
 
 const PAGE_ID: &str = "endpoints";
+const TOOLBAR_ROW1_ID: &str = "toolbar_row1";
 const FILTER_ID: &str = "filter";
+const MODULE_ID: &str = "module_select";
 const METHOD_ID: &str = "method";
 const RESULTS_BOX_ID: &str = "results_box";
+const DETAIL_BOX_ID: &str = "detail_box";
 const TREE_ID: &str = "endpoints_tree";
 const METHODS: &[&str] = &["ALL", "GET", "POST", "PUT", "DELETE", "PATCH"];
 const MAX_PICK_ITEMS: usize = 1000;
@@ -35,7 +44,11 @@ fn spring_url_re() -> &'static Regex {
 
 #[derive(Clone, Copy)]
 struct Strings {
+    all_modules: &'static str,
     filter_placeholder: &'static str,
+    collapse_tip: &'static str,
+    expand_tip: &'static str,
+    navigate_tip: &'static str,
     popup_tip: &'static str,
     refresh_tip: &'static str,
     scanning: &'static str,
@@ -55,18 +68,26 @@ struct Strings {
     match_contains: &'static str,
     match_controller: &'static str,
     external_tag: &'static str,
+    no_selection: &'static str,
+    open_http_btn: &'static str,
+    open_btn: &'static str,
+    open_http_failed: &'static str,
 }
 
 fn loc_strings(locale: &str) -> Strings {
     if locale.to_ascii_lowercase().starts_with("zh") {
         Strings {
-            filter_placeholder: "输入 URL、路径或 Controller…",
+            all_modules: "全部模块",
+            filter_placeholder: "搜索端点（URL、路径或 Controller）…",
+            collapse_tip: "全部折叠",
+            expand_tip: "全部展开",
+            navigate_tip: "单击跳转源码（开/关）",
             popup_tip: "弹窗按 URL 查询 Spring 端点 (Ctrl+Alt+U)",
             refresh_tip: "从 LSP 刷新端点列表",
             scanning: "正在从语言服务器查询 Spring 端点…",
             no_workspace: "请先打开项目目录并打开任意 Java/Kotlin 文件。",
             need_java: "请先打开任意 Java/Kotlin 文件以启动语言服务器索引 Spring 端点。",
-            summary: "共 {eps} 个 URL{ctx}",
+            summary: "{eps} 个端点 · {mods} 个模块{ctx}",
             ctx_suffix: " · 前缀: {ctx}",
             empty_results: "暂未获取到 Spring URL（打开 Java 文件待 LSP 就绪后点击刷新）",
             no_match: "未找到与「{query}」匹配的 Spring 端点",
@@ -80,16 +101,24 @@ fn loc_strings(locale: &str) -> Strings {
             match_contains: "路径包含",
             match_controller: "Controller",
             external_tag: "外部依赖",
+            no_selection: "选中上方端点后，可一键生成 .http 在编辑器中调试或跳转源码。",
+            open_http_btn: "打开 .http 调试",
+            open_btn: "打开源码",
+            open_http_failed: "生成临时 .http 文件失败：{err}",
         }
     } else {
         Strings {
-            filter_placeholder: "Input URL, path, or controller...",
+            all_modules: "All Modules",
+            filter_placeholder: "Search endpoints (URL, path, or controller)...",
+            collapse_tip: "Collapse All",
+            expand_tip: "Expand All",
+            navigate_tip: "Navigate with Single Click",
             popup_tip: "Query Spring endpoint by URL (Ctrl+Alt+U)",
             refresh_tip: "Refresh endpoints from LSP",
             scanning: "Querying Spring endpoints from language server...",
             no_workspace: "Open a project folder and any Java/Kotlin file first.",
             need_java: "Open any Java/Kotlin file so the Java language server can index Spring endpoints.",
-            summary: "{eps} URLs{ctx}",
+            summary: "{eps} endpoints · {mods} modules{ctx}",
             ctx_suffix: " · ctx: {ctx}",
             empty_results: "No Spring URLs indexed yet (open a Java file or click Refresh once LSP is ready).",
             no_match: "No matching Spring endpoint for \"{query}\"",
@@ -103,6 +132,10 @@ fn loc_strings(locale: &str) -> Strings {
             match_contains: "Partial Path",
             match_controller: "Controller",
             external_tag: "External",
+            no_selection: "Select an endpoint above to open a .http request in Winc or jump to source.",
+            open_http_btn: "Open .http",
+            open_btn: "Open Source",
+            open_http_failed: "Failed to create temporary .http file: {err}",
         }
     }
 }
@@ -115,45 +148,11 @@ struct DocState {
     language: String,
 }
 
-struct Semaphore {
-    inner: Mutex<usize>,
-    cvar: Condvar,
-}
-
-impl Semaphore {
-    fn new(permits: usize) -> Self {
-        Self {
-            inner: Mutex::new(permits),
-            cvar: Condvar::new(),
-        }
-    }
-
-    fn acquire(&self) -> SemaphoreGuard<'_> {
-        let mut count = self.inner.lock().unwrap();
-        while *count == 0 {
-            count = self.cvar.wait(count).unwrap();
-        }
-        *count -= 1;
-        SemaphoreGuard { sem: self }
-    }
-}
-
-struct SemaphoreGuard<'a> {
-    sem: &'a Semaphore,
-}
-
-impl Drop for SemaphoreGuard<'_> {
-    fn drop(&mut self) {
-        let mut count = self.sem.inner.lock().unwrap();
-        *count += 1;
-        self.sem.cvar.notify_one();
-    }
-}
-
 struct State {
     locale: String,
     extra_base_paths: String,
     auto_jump_single: bool,
+    auto_navigate: bool,
     workspace_root: Option<String>,
     workspace_remote: Option<RemoteRef>,
     extra_folders: Vec<String>,
@@ -162,8 +161,12 @@ struct State {
     open_tabs: HashSet<u64>,
     filter_text: String,
     method_idx: usize,
+    module_options: Vec<String>,
+    module_idx: usize,
+    collapsed_modules: HashSet<String>,
     selected_item_id: Option<String>,
     item_targets: HashMap<String, EndpointRecord>,
+    endpoint_details: HashMap<String, EndpointDetail>,
     last_popup_query: String,
     endpoints: Vec<EndpointRecord>,
     scan_epoch: u64,
@@ -175,7 +178,7 @@ struct State {
 pub struct SpringApp {
     rpc: RpcTransport,
     pool: ThreadPool,
-    lsp_sem: Semaphore,
+    enricher: SourceEnricher,
     state: RwLock<State>,
     scan_done: (Mutex<bool>, Condvar),
 }
@@ -185,11 +188,12 @@ impl SpringApp {
         Arc::new(Self {
             rpc,
             pool: ThreadPool::new(MAX_CONCURRENT_LSP * 2),
-            lsp_sem: Semaphore::new(MAX_CONCURRENT_LSP),
+            enricher: SourceEnricher::new(),
             state: RwLock::new(State {
                 locale: "en-US".to_owned(),
                 extra_base_paths: String::new(),
                 auto_jump_single: true,
+                auto_navigate: true,
                 workspace_root: None,
                 workspace_remote: None,
                 extra_folders: Vec::new(),
@@ -198,8 +202,12 @@ impl SpringApp {
                 open_tabs: HashSet::new(),
                 filter_text: String::new(),
                 method_idx: 0,
+                module_options: vec!["ALL".to_owned()],
+                module_idx: 0,
+                collapsed_modules: HashSet::new(),
                 selected_item_id: None,
                 item_targets: HashMap::new(),
+                endpoint_details: HashMap::new(),
                 last_popup_query: String::new(),
                 endpoints: Vec::new(),
                 scan_epoch: 0,
@@ -349,8 +357,13 @@ impl SpringApp {
         (candidates.into_iter().next(), false)
     }
 
-    fn query_workspace_symbols(&self, doc_id: u64, revision: u64, query: &str, timeout: Duration) -> Vec<Value> {
-        let _permit = self.lsp_sem.acquire();
+    fn query_workspace_symbols(
+        &self,
+        doc_id: u64,
+        revision: u64,
+        query: &str,
+        timeout: Duration,
+    ) -> Vec<Value> {
         let resp = self.rpc.request(
             "winc/lspRequest",
             json!({
@@ -432,7 +445,11 @@ impl SpringApp {
         out
     }
 
-    fn collect_spring_endpoints(self: &Arc<Self>, doc: &DocState, budget: Duration) -> Vec<EndpointRecord> {
+    fn collect_spring_endpoints(
+        self: &Arc<Self>,
+        doc: &DocState,
+        budget: Duration,
+    ) -> (Vec<EndpointRecord>, HashMap<String, EndpointDetail>) {
         let roots = self.all_roots();
         let deadline = Instant::now() + budget;
         let root_raw = self.query_workspace_symbols(
@@ -444,38 +461,45 @@ impl SpringApp {
         let mut all_eps = self.parse_spring_symbols(&root_raw, &roots);
 
         if root_raw.len() >= 120 && Instant::now() < deadline {
-            let mut handles = Vec::with_capacity(SPRING_PREFIX_CHARS.len());
-            for &ch in SPRING_PREFIX_CHARS {
-                if Instant::now() >= deadline {
-                    break;
-                }
-                let prefix = format!("/{}", ch as char);
+            let next_idx = Arc::new(AtomicUsize::new(0));
+            let mut handles = Vec::with_capacity(MAX_CONCURRENT_LSP);
+            for _ in 0..MAX_CONCURRENT_LSP {
                 let app = Arc::clone(self);
+                let cursor = Arc::clone(&next_idx);
                 let doc_id = doc.doc_id;
                 let rev = doc.revision;
                 handles.push(thread::spawn(move || {
-                    let rem = deadline
-                        .saturating_duration_since(Instant::now())
-                        .max(Duration::from_millis(500));
-                    app.query_workspace_symbols(doc_id, rev, &prefix, rem)
+                    let mut batch = Vec::new();
+                    loop {
+                        if Instant::now() >= deadline {
+                            break;
+                        }
+                        let i = cursor.fetch_add(1, Ordering::Relaxed);
+                        let Some(&ch) = SPRING_PREFIX_CHARS.get(i) else {
+                            break;
+                        };
+                        let prefix = format!("/{}", ch as char);
+                        let rem = deadline
+                            .saturating_duration_since(Instant::now())
+                            .max(Duration::from_millis(500));
+                        batch.extend(app.query_workspace_symbols(doc_id, rev, &prefix, rem));
+                    }
+                    batch
                 }));
             }
             for h in handles {
-                if Instant::now() >= deadline {
-                    break;
-                }
                 if let Ok(raw) = h.join() {
                     all_eps.extend(self.parse_spring_symbols(&raw, &roots));
                 }
             }
         }
 
-        let mut seen: HashSet<(String, String, String, usize, usize)> = HashSet::new();
+        // Deduplicate raw LSP entries by source line + method first
+        let mut seen: HashSet<(String, String, usize, usize)> = HashSet::new();
         let mut deduped = Vec::new();
         for ep in all_eps {
             let key = (
                 ep.http_method.clone(),
-                ep.path.clone(),
                 norm_path_cmp(&ep.file_path),
                 ep.line,
                 ep.column,
@@ -484,21 +508,34 @@ impl SpringApp {
                 deduped.push(ep);
             }
         }
+
+        let details = self.enricher.enrich_endpoints(&mut deduped, &roots);
+
         deduped.sort_by(|a, b| {
+            let ma = details
+                .get(&detail_key(a))
+                .map(|d| d.module_name.to_ascii_lowercase())
+                .unwrap_or_default();
+            let mb = details
+                .get(&detail_key(b))
+                .map(|d| d.module_name.to_ascii_lowercase())
+                .unwrap_or_default();
             (
                 usize::from(a.is_external),
+                ma,
                 a.path.to_ascii_lowercase(),
                 a.http_method.clone(),
                 a.class_name.to_ascii_lowercase(),
             )
                 .cmp(&(
                     usize::from(b.is_external),
+                    mb,
                     b.path.to_ascii_lowercase(),
                     b.http_method.clone(),
                     b.class_name.to_ascii_lowercase(),
                 ))
         });
-        deduped
+        (deduped, details)
     }
 
     fn schedule_retry(self: &Arc<Self>, epoch: u64) {
@@ -541,11 +578,11 @@ impl SpringApp {
 
         if !has_docs {
             self.set_scan_done(true);
-            self.refresh_open_results();
+            self.refresh_open_results(false);
             return;
         }
         self.set_scan_done(false);
-        self.refresh_open_results();
+        self.refresh_open_results(false);
 
         let app = Arc::clone(self);
         self.pool.spawn(move || {
@@ -565,25 +602,40 @@ impl SpringApp {
                     }
                 }
                 app.set_scan_done(true);
-                app.refresh_open_results();
+                app.refresh_open_results(false);
                 app.schedule_retry(epoch);
                 return;
             };
 
-            let eps = app.collect_spring_endpoints(&doc, Duration::from_secs(5));
+            let (eps, details) = app.collect_spring_endpoints(&doc, Duration::from_secs(5));
             let empty = eps.is_empty();
-            {
+            let modules_changed = {
                 let mut st = app.state.write().unwrap();
                 if epoch != st.scan_epoch {
                     return;
                 }
+                let old_mods = st.module_options.clone();
                 if !eps.is_empty() || st.endpoints.is_empty() {
+                    let mut mod_set: Vec<String> = eps
+                        .iter()
+                        .filter_map(|e| details.get(&detail_key(e)).map(|d| d.module_name.clone()))
+                        .collect();
+                    mod_set.sort_by_key(|a| a.to_ascii_lowercase());
+                    mod_set.dedup();
+                    let mut new_opts = vec!["ALL".to_owned()];
+                    new_opts.extend(mod_set);
+                    if st.module_idx >= new_opts.len() {
+                        st.module_idx = 0;
+                    }
+                    st.module_options = new_opts;
                     st.endpoints = eps;
+                    st.endpoint_details = details;
                 }
                 st.scanning = false;
-            }
+                st.module_options != old_mods
+            };
             app.set_scan_done(true);
-            app.refresh_open_results();
+            app.refresh_open_results(modules_changed);
             if empty {
                 app.schedule_retry(epoch);
             }
@@ -675,10 +727,16 @@ impl SpringApp {
         if endpoints.is_empty() {
             let (doc_opt, ready) = self.find_java_lsp_doc();
             if let Some(doc) = doc_opt.filter(|_| ready) {
-                endpoints = self.collect_spring_endpoints(&doc, Duration::from_millis(3500));
-                if !endpoints.is_empty() {
-                    self.state.write().unwrap().endpoints = endpoints.clone();
-                    self.refresh_open_results();
+                let (new_eps, new_details) =
+                    self.collect_spring_endpoints(&doc, Duration::from_millis(3500));
+                if !new_eps.is_empty() {
+                    {
+                        let mut st = self.state.write().unwrap();
+                        st.endpoints = new_eps.clone();
+                        st.endpoint_details = new_details;
+                    }
+                    self.refresh_open_results(true);
+                    endpoints = new_eps;
                 }
             }
         }
@@ -729,17 +787,37 @@ impl SpringApp {
     fn build_results_children(&self) -> Vec<Value> {
         let roots = self.all_roots();
         let ctx_paths = self.effective_context_paths();
-        let (s, eps, scanning, has_docs, has_lsp, query, method_filter, mut selected) = {
+        let (
+            s,
+            eps,
+            details,
+            scanning,
+            has_docs,
+            has_lsp,
+            query,
+            method_filter,
+            module_filter,
+            collapsed_mods,
+            mut selected,
+        ) = {
             let st = self.state.read().unwrap();
             let mf = *METHODS.get(st.method_idx).unwrap_or(&"ALL");
+            let modf = st
+                .module_options
+                .get(st.module_idx)
+                .cloned()
+                .unwrap_or_else(|| "ALL".to_owned());
             (
                 loc_strings(&st.locale),
                 st.endpoints.clone(),
+                st.endpoint_details.clone(),
                 st.scanning,
                 !st.docs.is_empty(),
                 st.has_lsp_ready,
                 st.filter_text.clone(),
                 mf.to_owned(),
+                modf,
+                st.collapsed_modules.clone(),
                 st.selected_item_id.clone(),
             )
         };
@@ -749,10 +827,46 @@ impl SpringApp {
             return vec![json!({"type": "text", "id": "status_msg", "muted": true, "text": s.no_workspace})];
         }
         if scanning && eps.is_empty() {
-            return vec![json!({"type": "text", "id": "status_msg", "muted": true, "text": s.scanning})];
+            return vec![json!({"type": "progress", "kind": "spinner", "id": "status_spin", "text": s.scanning})];
         }
         if eps.is_empty() && !has_lsp {
             return vec![json!({"type": "text", "id": "status_msg", "muted": true, "text": s.need_java})];
+        }
+
+        let module_filtered: Vec<EndpointRecord> = if module_filter == "ALL" {
+            eps
+        } else {
+            eps.into_iter()
+                .filter(|ep| {
+                    details
+                        .get(&detail_key(ep))
+                        .is_some_and(|d| d.module_name == module_filter)
+                })
+                .collect()
+        };
+
+        let display_eps: Vec<EndpointRecord> =
+            if !query.trim().is_empty() || method_filter != "ALL" {
+                let matches =
+                    match_endpoints(&query, &module_filtered, &ctx_paths, &method_filter, 500);
+                matches.into_iter().map(|m| m.endpoint).collect()
+            } else {
+                module_filtered.into_iter().take(MAX_TREE_RENDER_ITEMS).collect()
+            };
+
+        let mut grouped: BTreeMap<String, Vec<EndpointRecord>> = BTreeMap::new();
+        for ep in display_eps.iter().take(MAX_TREE_RENDER_ITEMS) {
+            let mname = details
+                .get(&detail_key(ep))
+                .map(|d| d.module_name.clone())
+                .unwrap_or_else(|| {
+                    if ep.is_external {
+                        "External".to_owned()
+                    } else {
+                        "workspace".to_owned()
+                    }
+                });
+            grouped.entry(mname).or_default().push(ep.clone());
         }
 
         let ctx_str = ctx_paths.join(", ");
@@ -763,7 +877,8 @@ impl SpringApp {
         };
         let summary = s
             .summary
-            .replace("{eps}", &eps.len().to_string())
+            .replace("{eps}", &display_eps.len().to_string())
+            .replace("{mods}", &grouped.len().to_string())
             .replace("{ctx}", &ctx_suffix);
         let mut nodes = vec![json!({
             "type": "text",
@@ -772,115 +887,205 @@ impl SpringApp {
             "text": clip_text(&summary, 500),
         })];
 
-        let display_eps: Vec<EndpointRecord> =
-            if !query.trim().is_empty() || method_filter != "ALL" {
-                let matches = match_endpoints(&query, &eps, &ctx_paths, &method_filter, 500);
-                if matches.is_empty() {
-                    let q_disp = if query.trim().is_empty() {
-                        method_filter
-                    } else {
-                        query.trim().to_owned()
-                    };
-                    nodes.push(json!({
-                        "type": "text",
-                        "id": "empty_msg",
-                        "muted": true,
-                        "text": s.no_match.replace("{query}", &clip_text(&q_disp, 60)),
-                    }));
-                    self.state.write().unwrap().item_targets.clear();
-                    return nodes;
-                }
-                matches.into_iter().map(|m| m.endpoint).collect()
+        if grouped.is_empty() {
+            let msg_text = if query.trim().is_empty() && method_filter == "ALL" {
+                s.empty_results.to_owned()
             } else {
-                if eps.is_empty() {
-                    nodes.push(json!({
-                        "type": "text",
-                        "id": "empty_msg",
-                        "muted": true,
-                        "text": s.empty_results,
-                    }));
-                    self.state.write().unwrap().item_targets.clear();
-                    return nodes;
-                }
-                eps.into_iter().take(MAX_TREE_RENDER_ITEMS).collect()
+                let q_disp = if query.trim().is_empty() {
+                    method_filter
+                } else {
+                    query.trim().to_owned()
+                };
+                s.no_match.replace("{query}", &clip_text(&q_disp, 60))
             };
+            nodes.push(json!({
+                "type": "text",
+                "id": "empty_msg",
+                "muted": true,
+                "text": msg_text,
+            }));
+            self.state.write().unwrap().item_targets.clear();
+            return nodes;
+        }
 
         let mut new_targets = HashMap::new();
         let mut used_ids = HashSet::new();
-        let mut tree_items = Vec::new();
+        let mut mod_nodes = Vec::new();
+        let mut first_leaf_id: Option<String> = None;
 
-        for ep in display_eps.into_iter().take(MAX_TREE_RENDER_ITEMS) {
-            let key = format!(
-                "{}:{}:{}:{}:{}",
-                ep.file_path, ep.line, ep.http_method, ep.path, ep.class_name
-            );
-            let base_id = short_id("ep", &key);
-            let mut cand = base_id.clone();
-            let mut seq = 1usize;
-            while !used_ids.insert(cand.clone()) {
-                seq += 1;
-                cand = format!("{base_id}_{seq}");
+        for (mod_name, eps_in_mod) in grouped {
+            let mod_id = format!("mod:{mod_name}");
+            let mut leaf_nodes = Vec::with_capacity(eps_in_mod.len());
+            let mod_count = eps_in_mod.len();
+
+            for ep in eps_in_mod {
+                let key = format!(
+                    "{}:{}:{}:{}:{}",
+                    ep.file_path, ep.line, ep.http_method, ep.path, ep.class_name
+                );
+                let base_id = short_id("ep", &key);
+                let mut cand = base_id.clone();
+                let mut seq = 1usize;
+                while !used_ids.insert(cand.clone()) {
+                    seq += 1;
+                    cand = format!("{base_id}_{seq}");
+                }
+                if first_leaf_id.is_none() {
+                    first_leaf_id = Some(cand.clone());
+                }
+                let ctrl = if ep.class_name.is_empty() {
+                    String::new()
+                } else {
+                    format!("  {}", ep.class_name)
+                };
+                let detail_str = format!("[{}]{ctrl}", ep.http_method);
+                let tip = format!("[{}] {}\n{}:{}", ep.http_method, ep.path, ep.file_path, ep.line);
+                let icon = if ep.is_external {
+                    "winc:cloud"
+                } else {
+                    "winc:link"
+                };
+                leaf_nodes.push(json!({
+                    "id": cand,
+                    "text": clip_text(&ep.path, 400),
+                    "detail": clip_text(&detail_str, 180),
+                    "tooltip": clip_text(&tip, 500),
+                    "icon": icon,
+                }));
+                new_targets.insert(cand, ep);
             }
-            let ctrl_suffix = if ep.class_name.is_empty() {
-                String::new()
-            } else {
-                format!(" · {}", ep.class_name)
-            };
-            let label = format!("[{}] {}{ctrl_suffix}", ep.http_method, ep.path);
-            let tip = format!("{}\n{}:{}", ep.class_name, ep.file_path, ep.line);
-            let icon = if ep.is_external {
-                "winc:cloud"
-            } else {
-                "winc:link"
-            };
-            new_targets.insert(cand.clone(), ep);
-            tree_items.push(json!({
-                "id": cand,
-                "text": clip_text(&label, 400),
-                "tooltip": clip_text(&tip, 450),
-                "icon": icon,
+
+            let is_expanded = !query.trim().is_empty() || !collapsed_mods.contains(&mod_id);
+            mod_nodes.push(json!({
+                "id": mod_id,
+                "text": mod_name,
+                "icon": "folder",
+                "count": mod_count,
+                "expandable": true,
+                "expanded": is_expanded,
+                "items": leaf_nodes,
             }));
         }
 
         {
             let mut st = self.state.write().unwrap();
-            if selected.as_ref().is_none_or(|id| !new_targets.contains_key(id)) {
-                selected = tree_items
-                    .first()
-                    .and_then(|it| it.get("id"))
-                    .and_then(|v| v.as_str())
-                    .map(str::to_owned);
+            if selected
+                .as_ref()
+                .is_none_or(|id| !new_targets.contains_key(id))
+            {
+                selected = first_leaf_id;
                 st.selected_item_id = selected.clone();
             }
             st.item_targets = new_targets;
         }
 
-        nodes.push(json!({
-            "type": "tree",
-            "id": TREE_ID,
-            "selected": selected,
-            "items": tree_items,
-        }));
+        let mut tree = serde_json::Map::new();
+        tree.insert("type".to_owned(), json!("tree"));
+        tree.insert("id".to_owned(), json!(TREE_ID));
+        tree.insert("scrollX".to_owned(), json!(true));
+        if let Some(sel) = selected {
+            tree.insert("selected".to_owned(), json!(sel));
+        }
+        tree.insert("items".to_owned(), Value::Array(mod_nodes));
+
+        nodes.push(Value::Object(tree));
         nodes
     }
 
-    fn render_full_page(&self, tab: Option<u64>) {
-        let (s, filter_val, method_idx) = {
+    fn build_detail_children(&self) -> Vec<Value> {
+        let (s, ep_opt, detail_opt) = {
             let st = self.state.read().unwrap();
-            (loc_strings(&st.locale), st.filter_text.clone(), st.method_idx)
+            let ep = st
+                .selected_item_id
+                .as_ref()
+                .and_then(|id| st.item_targets.get(id))
+                .cloned();
+            let det = ep
+                .as_ref()
+                .and_then(|e| st.endpoint_details.get(&detail_key(e)))
+                .cloned();
+            (loc_strings(&st.locale), ep, det)
         };
-        let toolbar = json!({
+
+        let Some(ep) = ep_opt else {
+            return vec![json!({
+                "type": "text",
+                "id": "detail_empty",
+                "muted": true,
+                "text": s.no_selection,
+            })];
+        };
+        let detail = detail_opt.unwrap_or_default();
+        let req_line = format_request_line(&ep, &detail);
+
+        vec![
+            json!({
+                "type": "text",
+                "id": "selected_url",
+                "muted": true,
+                "text": clip_text(&req_line, 240),
+            }),
+            json!({
+                "type": "box",
+                "id": "detail_actions",
+                "direction": "row",
+                "gap": 6,
+                "children": [
+                    {
+                        "type": "button",
+                        "id": "open_http",
+                        "text": s.open_http_btn,
+                        "icon": "winc:send",
+                        "primary": true,
+                    },
+                    {
+                        "type": "button",
+                        "id": "open_editor",
+                        "text": s.open_btn,
+                        "icon": "winc:file-code",
+                    },
+                ],
+            }),
+        ]
+    }
+
+    fn build_toolbar_row1(&self) -> Value {
+        let (s, module_opts, module_idx, method_idx, auto_nav) = {
+            let st = self.state.read().unwrap();
+            (
+                loc_strings(&st.locale),
+                st.module_options.clone(),
+                st.module_idx,
+                st.method_idx,
+                st.auto_navigate,
+            )
+        };
+        let display_mods: Vec<String> = module_opts
+            .iter()
+            .enumerate()
+            .map(|(idx, m)| {
+                if idx == 0 && m == "ALL" {
+                    s.all_modules.to_owned()
+                } else {
+                    m.clone()
+                }
+            })
+            .collect();
+
+        json!({
             "type": "box",
-            "id": "toolbar",
+            "id": TOOLBAR_ROW1_ID,
             "direction": "row",
             "gap": 4,
             "children": [
                 {
-                    "type": "input",
-                    "id": FILTER_ID,
-                    "placeholder": s.filter_placeholder,
-                    "value": filter_val,
-                    "keys": ["down", "enter", "escape"],
+                    "type": "select",
+                    "id": MODULE_ID,
+                    "kind": "dropdown",
+                    "compact": true,
+                    "icon": "winc:folder",
+                    "options": display_mods,
+                    "value": module_idx,
                 },
                 {
                     "type": "select",
@@ -893,10 +1098,35 @@ impl SpringApp {
                 },
                 {
                     "type": "button",
+                    "id": "expand_all",
+                    "icon": "winc:open",
+                    "compact": true,
+                    "subtle": true,
+                    "tooltip": s.expand_tip,
+                },
+                {
+                    "type": "button",
+                    "id": "collapse_all",
+                    "icon": "winc:list",
+                    "compact": true,
+                    "subtle": true,
+                    "tooltip": s.collapse_tip,
+                },
+                {
+                    "type": "button",
+                    "id": "toggle_nav",
+                    "icon": "winc:preview",
+                    "compact": true,
+                    "primary": auto_nav,
+                    "subtle": !auto_nav,
+                    "tooltip": s.navigate_tip,
+                },
+                {
+                    "type": "button",
                     "id": "popup_search",
                     "icon": "winc:search",
                     "compact": true,
-                    "text": "URL",
+                    "subtle": true,
                     "tooltip": s.popup_tip,
                 },
                 {
@@ -904,20 +1134,52 @@ impl SpringApp {
                     "id": "refresh",
                     "icon": "winc:refresh",
                     "compact": true,
-                    "text": "Refresh",
+                    "subtle": true,
                     "tooltip": s.refresh_tip,
+                },
+            ],
+        })
+    }
+
+    fn render_full_page(&self, tab: Option<u64>) {
+        let (s, filter_val) = {
+            let st = self.state.read().unwrap();
+            (loc_strings(&st.locale), st.filter_text.clone())
+        };
+        let toolbar = json!({
+            "type": "box",
+            "id": "toolbar",
+            "gap": 4,
+            "children": [
+                self.build_toolbar_row1(),
+                {
+                    "type": "input",
+                    "id": FILTER_ID,
+                    "placeholder": s.filter_placeholder,
+                    "value": filter_val,
+                    "keys": ["down", "enter", "escape"],
                 },
             ],
         });
         let results_box = json!({
             "type": "box",
             "id": RESULTS_BOX_ID,
+            "grow": true,
             "gap": 4,
             "children": self.build_results_children(),
         });
+        let detail_box = json!({
+            "type": "box",
+            "id": DETAIL_BOX_ID,
+            "gap": 4,
+            "children": self.build_detail_children(),
+        });
         let mut params = serde_json::Map::new();
         params.insert("page".to_owned(), json!(PAGE_ID));
-        params.insert("nodes".to_owned(), json!([toolbar, results_box]));
+        params.insert(
+            "nodes".to_owned(),
+            json!([toolbar, results_box, {"type": "separator"}, detail_box]),
+        );
         if let Some(t) = tab {
             params.insert("tab".to_owned(), json!(t));
         }
@@ -925,16 +1187,37 @@ impl SpringApp {
             .send_notification("winc/render", Value::Object(params));
     }
 
-    fn refresh_open_results(&self) {
+    fn refresh_open_results(&self, refresh_toolbar: bool) {
         let tabs: Vec<u64> = self.state.read().unwrap().open_tabs.iter().copied().collect();
         if tabs.is_empty() {
             return;
         }
+        if refresh_toolbar {
+            let row1 = self.build_toolbar_row1();
+            for tab in &tabs {
+                self.rpc.send_notification(
+                    "winc/update",
+                    json!({
+                        "page": PAGE_ID,
+                        "tab": tab,
+                        "id": TOOLBAR_ROW1_ID,
+                        "node": row1,
+                    }),
+                );
+            }
+        }
         let results_box = json!({
             "type": "box",
             "id": RESULTS_BOX_ID,
+            "grow": true,
             "gap": 4,
             "children": self.build_results_children(),
+        });
+        let detail_box = json!({
+            "type": "box",
+            "id": DETAIL_BOX_ID,
+            "gap": 4,
+            "children": self.build_detail_children(),
         });
         for tab in tabs {
             self.rpc.send_notification(
@@ -946,6 +1229,56 @@ impl SpringApp {
                     "node": results_box,
                 }),
             );
+            self.rpc.send_notification(
+                "winc/update",
+                json!({
+                    "page": PAGE_ID,
+                    "tab": tab,
+                    "id": DETAIL_BOX_ID,
+                    "node": detail_box,
+                }),
+            );
+        }
+    }
+
+    fn refresh_detail_panel(&self) {
+        let tabs: Vec<u64> = self.state.read().unwrap().open_tabs.iter().copied().collect();
+        if tabs.is_empty() {
+            return;
+        }
+        let detail_box = json!({
+            "type": "box",
+            "id": DETAIL_BOX_ID,
+            "gap": 4,
+            "children": self.build_detail_children(),
+        });
+        for tab in tabs {
+            self.rpc.send_notification(
+                "winc/update",
+                json!({
+                    "page": PAGE_ID,
+                    "tab": tab,
+                    "id": DETAIL_BOX_ID,
+                    "node": detail_box,
+                }),
+            );
+        }
+    }
+
+    fn select_item(&self, item_id: &str, open_in_editor: bool) {
+        let ep_opt = {
+            let mut st = self.state.write().unwrap();
+            let Some(ep) = st.item_targets.get(item_id).cloned() else {
+                return;
+            };
+            st.selected_item_id = Some(item_id.to_owned());
+            Some((ep, st.auto_navigate))
+        };
+        if let Some((ep, auto_nav)) = ep_opt {
+            self.refresh_detail_panel();
+            if open_in_editor || auto_nav {
+                self.open_endpoint(&ep);
+            }
         }
     }
 
@@ -961,6 +1294,63 @@ impl SpringApp {
         if let Some(ep) = ep {
             self.open_endpoint(&ep);
         }
+    }
+
+    fn open_selected_as_http(&self) {
+        let (s, ep_opt, detail) = {
+            let st = self.state.read().unwrap();
+            let ep = st
+                .selected_item_id
+                .as_ref()
+                .and_then(|id| st.item_targets.get(id))
+                .cloned()
+                .or_else(|| st.item_targets.values().next().cloned());
+            let det = ep
+                .as_ref()
+                .and_then(|e| st.endpoint_details.get(&detail_key(e)))
+                .cloned()
+                .unwrap_or_default();
+            (loc_strings(&st.locale), ep, det)
+        };
+        let Some(ep) = ep_opt else {
+            return;
+        };
+
+        let dir = std::env::temp_dir().join("winc-spring-endpoints");
+        if let Err(err) = fs::create_dir_all(&dir) {
+            self.rpc
+                .notify(&s.open_http_failed.replace("{err}", &err.to_string()), "error");
+            return;
+        }
+        let slug = short_id("req", &detail_key(&ep));
+        let mod_slug: String = detail
+            .module_name
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .take(32)
+            .collect();
+        let file_name = if mod_slug.is_empty() {
+            format!("{slug}.http")
+        } else {
+            format!("{mod_slug}-{slug}.http")
+        };
+        let file_path = dir.join(file_name);
+        let content = format_http_file_content(&ep, &detail);
+        if let Err(err) = fs::write(&file_path, content) {
+            self.rpc
+                .notify(&s.open_http_failed.replace("{err}", &err.to_string()), "error");
+            return;
+        }
+
+        self.rpc.send_notification(
+            "winc/openFile",
+            json!({
+                "path": file_path.to_string_lossy(),
+                "line": 2,
+                "column": 1,
+                "view": "text",
+            }),
+        );
     }
 
     fn apply_settings(&self, v: &Value) {
@@ -1011,19 +1401,24 @@ impl SpringApp {
                 if let Some(s) = params.get("settings") {
                     self.apply_settings(s);
                 }
-                self.refresh_open_results();
+                self.refresh_open_results(false);
                 true
             }
             "winc/workspaceChanged" => {
+                self.enricher.invalidate_all();
                 {
                     let mut st = self.state.write().unwrap();
                     (st.workspace_root, st.workspace_remote) = apply_workspace_ref(&params);
                     st.endpoints.clear();
+                    st.endpoint_details.clear();
+                    st.module_options = vec!["ALL".to_owned()];
+                    st.module_idx = 0;
                 }
                 self.start_refresh(true);
                 true
             }
             "winc/foldersChanged" => {
+                self.enricher.invalidate_all();
                 {
                     let mut st = self.state.write().unwrap();
                     if let Some(folders) = params.get("folders") {
@@ -1113,7 +1508,14 @@ impl SpringApp {
             "winc/documentSaved" => {
                 if let Some(saved_path) = params.get("path").and_then(|v| v.as_str()) {
                     let low = saved_path.to_ascii_lowercase();
-                    if low.ends_with(".java") || low.ends_with(".kt") || low.ends_with(".kts") {
+                    if low.ends_with(".java")
+                        || low.ends_with(".kt")
+                        || low.ends_with(".kts")
+                        || low.ends_with(".yml")
+                        || low.ends_with(".yaml")
+                        || low.ends_with(".properties")
+                    {
+                        self.enricher.invalidate_all();
                         self.start_refresh(true);
                     }
                 }
@@ -1150,21 +1552,21 @@ impl SpringApp {
                 }
                 true
             }
-            "winc/input"
-                if params.get("page").and_then(|v| v.as_str()) == Some(PAGE_ID)
-                    && params.get("id").and_then(|v| v.as_str()) == Some(FILTER_ID) =>
-            {
+            "winc/input" if params.get("page").and_then(|v| v.as_str()) == Some(PAGE_ID) => {
+                let nid = params.get("id").and_then(|v| v.as_str()).unwrap_or("");
                 let val = params
                     .get("value")
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_owned();
-                {
-                    let mut st = self.state.write().unwrap();
-                    st.filter_text = val;
-                    st.selected_item_id = None;
+                if nid == FILTER_ID {
+                    {
+                        let mut st = self.state.write().unwrap();
+                        st.filter_text = val;
+                        st.selected_item_id = None;
+                    }
+                    self.refresh_open_results(false);
                 }
-                self.refresh_open_results();
                 true
             }
             "winc/submit"
@@ -1209,7 +1611,7 @@ impl SpringApp {
                         }
                         self.rpc
                             .send_notification("winc/setInput", Value::Object(sp));
-                        self.refresh_open_results();
+                        self.refresh_open_results(false);
                     }
                     _ => {}
                 }
@@ -1221,39 +1623,90 @@ impl SpringApp {
                     .get("property")
                     .and_then(|v| v.as_str())
                     .unwrap_or("");
-                if nid == METHOD_ID {
+                if nid == MODULE_ID {
+                    if let Some(idx) = params.get("value").and_then(|v| v.as_u64()) {
+                        let mut st = self.state.write().unwrap();
+                        if (idx as usize) < st.module_options.len() {
+                            st.module_idx = idx as usize;
+                            st.selected_item_id = None;
+                            drop(st);
+                            self.refresh_open_results(false);
+                        }
+                    }
+                } else if nid == METHOD_ID {
                     if let Some(idx) = params.get("value").and_then(|v| v.as_u64())
                         && (idx as usize) < METHODS.len()
                     {
-                        self.state.write().unwrap().method_idx = idx as usize;
-                        self.refresh_open_results();
+                        {
+                            let mut st = self.state.write().unwrap();
+                            st.method_idx = idx as usize;
+                            st.selected_item_id = None;
+                        }
+                        self.refresh_open_results(false);
                     }
                 } else if nid == TREE_ID && prop == "selected" {
-                    let val = params
-                        .get("value")
-                        .and_then(|v| v.as_str())
-                        .map(str::to_owned);
-                    self.state.write().unwrap().selected_item_id = val;
+                    if let Some(val) = params.get("value").and_then(|v| v.as_str()) {
+                        self.select_item(val, false);
+                    }
+                }
+                true
+            }
+            "winc/activate" if params.get("page").and_then(|v| v.as_str()) == Some(PAGE_ID) => {
+                let nid = params.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                if nid == TREE_ID
+                    && let Some(item_id) = params.get("item").and_then(|v| v.as_str())
+                {
+                    self.select_item(item_id, true);
                 }
                 true
             }
             "winc/click" if params.get("page").and_then(|v| v.as_str()) == Some(PAGE_ID) => {
                 let nid = params.get("id").and_then(|v| v.as_str()).unwrap_or("");
                 match nid {
-                    "refresh" => self.start_refresh(true),
+                    "refresh" => {
+                        self.enricher.invalidate_all();
+                        self.start_refresh(true);
+                    }
                     "popup_search" => {
                         let app = Arc::clone(self);
                         self.pool.spawn(move || app.handle_search_url_action());
                     }
+                    "collapse_all" => {
+                        {
+                            let mut st = self.state.write().unwrap();
+                            let mods: Vec<String> = st
+                                .module_options
+                                .iter()
+                                .skip(1)
+                                .map(|m| format!("mod:{m}"))
+                                .collect();
+                            st.collapsed_modules.extend(mods);
+                        }
+                        self.refresh_open_results(false);
+                    }
+                    "expand_all" => {
+                        self.state.write().unwrap().collapsed_modules.clear();
+                        self.refresh_open_results(false);
+                    }
+                    "toggle_nav" => {
+                        {
+                            let mut st = self.state.write().unwrap();
+                            st.auto_navigate = !st.auto_navigate;
+                        }
+                        self.refresh_open_results(true);
+                    }
+                    "open_http" => self.open_selected_as_http(),
+                    "open_editor" => self.jump_to_selected_or_first(),
                     TREE_ID => {
                         if let Some(item_id) = params.get("item").and_then(|v| v.as_str()) {
-                            let ep = {
+                            if let Some(mod_key) = item_id.strip_prefix("mod:") {
+                                let full_key = format!("mod:{mod_key}");
                                 let mut st = self.state.write().unwrap();
-                                st.selected_item_id = Some(item_id.to_owned());
-                                st.item_targets.get(item_id).cloned()
-                            };
-                            if let Some(ep) = ep {
-                                self.open_endpoint(&ep);
+                                if !st.collapsed_modules.remove(&full_key) {
+                                    st.collapsed_modules.insert(full_key);
+                                }
+                            } else {
+                                self.select_item(item_id, false);
                             }
                         }
                     }

@@ -9,7 +9,7 @@ A collection of Java / polyglot IDE productivity code plugins for [Winc](https:/
 | Plugin | ID | Version | Description |
 | --- | --- | --- | --- |
 | [External Libraries](plugins/external-libraries/README.md) | `fantasydream.external-libraries` | `0.1.0` | Browse external project dependencies (Maven/Gradle/JDK, Cargo, Go, npm, Python) in the sidebar with archive reading, decompilation, and reverse locate. |
-| [Spring Endpoints](plugins/spring-endpoints/README.md) | `fantasydream.spring-endpoints` | `0.2.0` | Browse and search Spring MVC / WebFlux endpoints in the sidebar and via `Ctrl+Alt+U` using standard LSP `workspace/symbol` and AntPath matching. |
+| [Spring Endpoints](plugins/spring-endpoints/README.md) | `fantasydream.spring-endpoints` | `0.3.0` | IDEA-style Spring MVC / WebFlux endpoints explorer with module grouping, on-demand constant URL resolution, one-click Winc `.http` generation, and `Ctrl+Alt+U` lookup. |
 | [Type & Implementation Navigation](plugins/type-navigation/README.md) | `fantasydream.type-navigation` | `0.2.0` | Clickable IDEA-style gutter icons powered by standard LSP (interfaces, supertypes, implementations, overridden methods) plus bidirectional MyBatis Mapper XML navigation. |
 
 ## Installation

@@ -9,7 +9,7 @@
 | 插件 | ID | 版本 | 说明 |
 | --- | --- | --- | --- |
 | [External Libraries (外部依赖)](plugins/external-libraries/README.zh-CN.md) | `fantasydream.external-libraries` | `0.1.0` | 在侧栏展示项目外部依赖（Maven/Gradle/JDK、Cargo、Go、npm、Python），支持归档源码读取、字节码反编译与反向定位。 |
-| [Spring Endpoints (Spring 端点查询)](plugins/spring-endpoints/README.zh-CN.md) | `fantasydream.spring-endpoints` | `0.2.0` | 直接基于标准 LSP `workspace/symbol` 提供 Spring 端点侧栏视图与 `Ctrl+Alt+U` 智能 URL 检索跳转。 |
+| [Spring Endpoints (Spring 端点查询)](plugins/spring-endpoints/README.zh-CN.md) | `fantasydream.spring-endpoints` | `0.3.0` | 对标 IDEA 的 Spring 端点侧栏（模块分组、按需跨类常量 URL 解析、一键生成 `.http` 交由 Winc 原生调试与 `Ctrl+Alt+U` 跳转）。 |
 | [Type & Implementation Navigation (接口与实现跳转)](plugins/type-navigation/README.zh-CN.md) | `fantasydream.type-navigation` | `0.2.0` | 基于标准 LSP 在行号栏显示 IDEA 风格可点击图标，在接口/父类与实现类/重写方法之间跳转，并支持 MyBatis Mapper 接口与 XML 双向跳转。 |
 
 ## 安装方式

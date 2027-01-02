@@ -1,6 +1,6 @@
 {
   "plugin.name": "Spring 端点查询",
-  "plugin.description": "基于标准 LSP workspace/symbol 与 AntPath URL 匹配，在侧栏与快捷键中快速查询并跳转到 Spring 接口方法。",
+  "plugin.description": "对标 IDEA 的 Spring 接口侧栏插件，支持 LSP + 静态常量 URL 解析、模块分组、一键生成 .http 交由 Winc 原生运行与 Ctrl+Alt+U 快速跳转。",
   "setting.extraBasePaths.title": "额外上下文前缀",
   "setting.extraBasePaths.description": "以逗号分隔的额外网关或上下文前缀（例如 /api,/gateway），在匹配粘贴的完整 URL 时参与剥离匹配。",
   "setting.autoJumpSingle.title": "唯一匹配时直接跳转",

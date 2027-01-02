@@ -2,21 +2,21 @@
 
 [English](README.md) · 简体中文
 
-直接基于标准 LSP `workspace/symbol`（如 `java-analyzer`）与 AntPath / PathPattern URL 匹配算法，提供 Spring MVC / WebFlux 端点侧栏浏览器与 `Ctrl+Alt+U` 快速跳转。
+对标 IDEA Endpoints 的 Spring MVC / WebFlux 侧栏视图插件：基于标准 LSP `workspace/symbol`（如 `java-analyzer`）、按需静态常量解析与 AntPath / PathPattern URL 匹配，并复用 Winc 原生 `.http` 编辑器调试请求。
 
 ## 主要功能
 
-- **纯 LSP 驱动发现**：通过 `winc/lspRequest` 请求语言服务器的 `workspace/symbol`（在超过 128 条返回上限时自动并发分片补全），同时覆盖工作区与外部依赖源码中的接口。
-- **侧栏端点树**：支持按 URL / 路径 / Controller 名实时过滤、按 HTTP 方法筛选（`ALL`、`GET`、`POST`、`PUT`、`DELETE`、`PATCH`），点击直达对应方法行。
-- **快速 URL 匹配跳转（`Ctrl+Alt+U`）**：可直接粘贴完整 URL（如 `https://example.com/api/users/42?tab=profile`）、请求路径（`/users/42`）、`POST /contract/add` 或类名进行 AntPath 路径模板及前缀匹配。
-- **自动刷新**：打开/切换 Java 或 Kotlin 文件以及保存源码后自动更新缓存。
+- **LSP 索引 + 按需常量补全**：通过 `winc/lspRequest` 请求 `workspace/symbol`（超过 128 条上限时自动并发分片），并按需解析 `@RequestMapping` 中的跨类静态常量拼接（如 `ApiUrlConstants.GATEWAY_ADMIN + "/users"`）以及 `application*.yml/.properties`（`server.port`、`context-path`）。
+- **按模块分组与多维筛选**：支持按 Maven/Gradle 子模块筛选、按 HTTP 方法筛选、实时搜索、全部展开/折叠以及「单击跳转源码」开关。
+- **一键生成 `.http` 调试**：底部操作条展示选中端点的完整请求行，点击 **打开 `.http` 调试** 即可生成临时 `.http` 并在编辑器打开，直接使用 Winc 原生行号栏运行按钮发请求（支持 HTTPS、代理、`{{变量}}` 与响应分栏）。
+- **快速 URL 匹配跳转（`Ctrl+Alt+U`）**：支持粘贴完整 URL、路径、`POST /contract/add` 或类名智能匹配跳转。
 
 ## 权限与数据说明
 
-- **声明权限**：`file: all`（展示工作区及外部依赖文件路径）与插件主进程运行权限。
-- **数据读取**：仅读取 Winc 通知的打开文档信息与语言服务器返回的 `workspace/symbol` 结果。
-- **数据存储**：仅保存在进程内存中，不写入磁盘。
-- **网络发送**：无，不向外联网发送任何数据。
+- **声明权限**：`file: all`（读取注解常量、外部依赖路径以及写入临时 `.http` 文件）及仅限本插件自身二进制的运行权限。
+- **数据读取**：读取 Winc 转发的 `workspace/symbol` 结果、工作区相关 `.java`/`.kt` 映射注解常量及模块 `application*.yml/.properties`。
+- **数据存储**：内存缓存，仅在点击 **打开 `.http` 调试** 时在系统临时目录生成 `.http` 文件。
+- **网络发送**：无任何联网行为，请求发送完全交由 Winc 原生 `.http` 编辑器处理。
 
 ## 开源协议
 

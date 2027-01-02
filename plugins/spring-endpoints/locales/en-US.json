@@ -1,6 +1,6 @@
 {
   "plugin.name": "Spring Endpoints",
-  "plugin.description": "Browse and search Spring MVC / WebFlux endpoints via standard LSP workspace/symbol and AntPath URL matching.",
+  "plugin.description": "IDEA-style Spring MVC / WebFlux endpoints explorer with LSP + constant resolution, module grouping, one-click Winc .http generation, and Ctrl+Alt+U URL lookup.",
   "setting.extraBasePaths.title": "Extra Context Paths",
   "setting.extraBasePaths.description": "Comma-separated base or gateway prefixes (for example /api,/gateway) stripped when matching pasted full URLs.",
   "setting.autoJumpSingle.title": "Jump Directly on Single Match",

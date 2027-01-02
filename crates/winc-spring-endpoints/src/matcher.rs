@@ -136,20 +136,17 @@ fn split_first_ws(s: &str) -> Option<(&str, &str)> {
     }
 }
 
-fn split_segments(path: &str) -> Vec<String> {
-    let norm = normalize_url_path(path);
-    if norm == "/" {
+fn split_segments_borrowed(norm_path: &str) -> Vec<&str> {
+    if norm_path == "/" || norm_path.is_empty() {
         return Vec::new();
     }
-    norm.split('/')
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_owned())
-        .collect()
+    norm_path.split('/').filter(|s| !s.is_empty()).collect()
 }
 
 enum SegKind {
     Exact,
     DoubleStar,
+    SimpleVar,
     Var(Regex),
     RegexVar(Regex),
     Wildcard(Regex),
@@ -162,6 +159,15 @@ fn compile_segment(pattern_seg: &str) -> SegKind {
     }
     if !pattern_seg.contains('*') && !pattern_seg.contains('?') && !pattern_seg.contains('{') {
         return SegKind::Exact;
+    }
+    // Fast path: plain path variable like `{id}` without custom regex or surrounding text.
+    if let Some(inner) = pattern_seg
+        .strip_prefix('{')
+        .and_then(|s| s.strip_suffix('}'))
+        && !inner.is_empty()
+        && !inner.contains(['{', '}', ':', '*', '?'])
+    {
+        return SegKind::SimpleVar;
     }
 
     let chars: Vec<char> = pattern_seg.chars().collect();
@@ -229,10 +235,61 @@ fn compile_segment(pattern_seg: &str) -> SegKind {
     }
 }
 
-fn match_segments(pattern_segs: &[String], req_segs: &[String]) -> Option<(u8, usize, usize)> {
+fn match_segments(pattern_segs: &[&str], req_segs: &[&str]) -> Option<(u8, usize, usize)> {
     let m = pattern_segs.len();
     let n = req_segs.len();
+    let has_double_star = pattern_segs
+        .iter()
+        .any(|s| *s == "**" || double_star_var_re().is_match(s));
+    if !has_double_star && m != n {
+        return None;
+    }
     let compiled: Vec<SegKind> = pattern_segs.iter().map(|s| compile_segment(s)).collect();
+    if !has_double_star {
+        // Linear O(m) fast path when no `**` wildcard is present (no HashMap/DFS overhead).
+        let (mut tier, mut var_pen, mut wild_pen) = (0u8, 0usize, 0usize);
+        for i in 0..m {
+            let r_seg = req_segs[i];
+            match &compiled[i] {
+                SegKind::Exact => {
+                    if pattern_segs[i] != r_seg {
+                        return None;
+                    }
+                }
+                SegKind::SimpleVar => {
+                    if r_seg.is_empty() {
+                        return None;
+                    }
+                    tier = tier.max(1);
+                    var_pen += 2;
+                }
+                SegKind::RegexVar(re) => {
+                    if !re.is_match(r_seg) {
+                        return None;
+                    }
+                    tier = tier.max(1);
+                    var_pen += 1;
+                }
+                SegKind::Var(re) => {
+                    if !re.is_match(r_seg) {
+                        return None;
+                    }
+                    tier = tier.max(1);
+                    var_pen += 2;
+                }
+                SegKind::Wildcard(re) => {
+                    if !re.is_match(r_seg) {
+                        return None;
+                    }
+                    tier = tier.max(2);
+                    wild_pen += 2;
+                }
+                SegKind::Invalid | SegKind::DoubleStar => return None,
+            }
+        }
+        return Some((tier, var_pen, wild_pen));
+    }
+
     let mut memo: HashMap<(usize, usize), Option<(u8, usize, usize)>> = HashMap::new();
 
     fn dfs(
@@ -240,8 +297,8 @@ fn match_segments(pattern_segs: &[String], req_segs: &[String]) -> Option<(u8, u
         ri: usize,
         m: usize,
         n: usize,
-        pattern_segs: &[String],
-        req_segs: &[String],
+        pattern_segs: &[&str],
+        req_segs: &[&str],
         compiled: &[SegKind],
         memo: &mut HashMap<(usize, usize), Option<(u8, usize, usize)>>,
     ) -> Option<(u8, usize, usize)> {
@@ -274,13 +331,21 @@ fn match_segments(pattern_segs: &[String], req_segs: &[String]) -> Option<(u8, u
                 if ri == n {
                     None
                 } else {
-                    let r_seg = &req_segs[ri];
+                    let r_seg = req_segs[ri];
                     match kind {
                         SegKind::Exact => {
-                            if pattern_segs[pi] != *r_seg {
+                            if pattern_segs[pi] != r_seg {
                                 None
                             } else {
                                 dfs(pi + 1, ri + 1, m, n, pattern_segs, req_segs, compiled, memo)
+                            }
+                        }
+                        SegKind::SimpleVar => {
+                            if r_seg.is_empty() {
+                                None
+                            } else {
+                                dfs(pi + 1, ri + 1, m, n, pattern_segs, req_segs, compiled, memo)
+                                    .map(|sub| (sub.0.max(1), sub.1 + 2, sub.2))
                             }
                         }
                         SegKind::Invalid => None,
@@ -365,7 +430,7 @@ pub fn match_endpoints(
         for ep in endpoints {
             if let Some(ref em) = effective_method
                 && &ep.http_method != em
-                && ep.http_method != "REQUEST"
+                && !matches!(ep.http_method.as_str(), "REQUEST" | "ANY")
             {
                 continue;
             }
@@ -386,13 +451,18 @@ pub fn match_endpoints(
         .as_deref()
         .map(|p| candidate_request_paths(p, context_paths))
         .unwrap_or_default();
+    let req_cand_segs: Vec<(&str, Vec<&str>)> = req_paths
+        .iter()
+        .map(|p| (p.as_str(), split_segments_borrowed(p)))
+        .collect();
+    let ppath_lower = parsed.path.as_deref().map(|p| p.to_ascii_lowercase());
 
     let mut results = Vec::new();
     let mut seen_keys: HashSet<(String, usize, String, String)> = HashSet::new();
 
     for ep in endpoints {
         let method_penalty = if let Some(ref em) = effective_method {
-            if &ep.http_method != em && ep.http_method != "REQUEST" {
+            if &ep.http_method != em && !matches!(ep.http_method.as_str(), "REQUEST" | "ANY") {
                 continue;
             }
             usize::from(&ep.http_method != em)
@@ -401,19 +471,23 @@ pub fn match_endpoints(
         };
 
         let mut best_match: Option<((u8, usize, usize, usize, String), &'static str)> = None;
-        let ep_segs = split_segments(&ep.path);
-
-        for cand_path in &req_paths {
-            let cand_segs = split_segments(cand_path);
-            if let Some((tier, var_pen, wild_pen)) = match_segments(&ep_segs, &cand_segs) {
-                let label = match tier {
-                    0 => "exact",
-                    1 => "template",
-                    _ => "wildcard",
-                };
-                let score = (tier, method_penalty, var_pen, wild_pen, ep.path.clone());
-                if best_match.as_ref().is_none_or(|b| score < b.0) {
-                    best_match = Some((score, label));
+        if !req_cand_segs.is_empty() {
+            let ep_segs = split_segments_borrowed(&ep.path);
+            for (cand_path, cand_segs) in &req_cand_segs {
+                if ep.path == *cand_path {
+                    best_match = Some(((0, method_penalty, 0, 0, ep.path.clone()), "exact"));
+                    break;
+                }
+                if let Some((tier, var_pen, wild_pen)) = match_segments(&ep_segs, cand_segs) {
+                    let label = match tier {
+                        0 => "exact",
+                        1 => "template",
+                        _ => "wildcard",
+                    };
+                    let score = (tier, method_penalty, var_pen, wild_pen, ep.path.clone());
+                    if best_match.as_ref().is_none_or(|b| score < b.0) {
+                        best_match = Some((score, label));
+                    }
                 }
             }
         }
@@ -422,12 +496,11 @@ pub fn match_endpoints(
             let kw = &parsed.keyword;
             let path_l = ep.path.to_ascii_lowercase();
             let cls_l = ep.class_name.to_ascii_lowercase();
-            if let Some(ref ppath) = parsed.path {
-                let pp_l = ppath.to_ascii_lowercase();
-                if let Some(idx) = path_l.find(&pp_l) {
-                    let score = (3, method_penalty, idx, path_l.len(), ep.path.clone());
-                    best_match = Some((score, "contains"));
-                }
+            if let Some(ref pp_l) = ppath_lower
+                && let Some(idx) = path_l.find(pp_l)
+            {
+                let score = (3, method_penalty, idx, path_l.len(), ep.path.clone());
+                best_match = Some((score, "contains"));
             }
             if best_match.is_none() && !kw.is_empty() {
                 if let Some(idx) = path_l.find(kw) {
