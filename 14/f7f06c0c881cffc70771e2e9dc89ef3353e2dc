@@ -1,0 +1,33 @@
+README.md
+  s_2108d8698b7d2c::t_ab3aceb3301e21 12
+README.zh-CN.md
+  s_2108d8698b7d2c::t_184b7e3b28437b 12
+plugins/spring-endpoints/CHANGELOG.md
+  s_2108d8698b7d2c::t_1f4b0e62325817 3-7
+plugins/spring-endpoints/OVERVIEW.md
+  s_2108d8698b7d2c::t_d55e66fc1a3fdf 7-8
+plugins/spring-endpoints/README.md
+  s_2108d8698b7d2c::t_25283f7339d896 5,9-12,16-19
+plugins/spring-endpoints/README.zh-CN.md
+  s_2108d8698b7d2c::t_687bbfb939477f 5,9-12,16-19
+plugins/spring-endpoints/locales/en-US.json
+  s_2108d8698b7d2c::t_b6373747a92585 3
+plugins/spring-endpoints/locales/zh-CN.json
+  s_2108d8698b7d2c::t_c01d4c286f0602 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14f7f06c0c881cffc70771e2e9dc89ef3353e2dc",
+  "prompts": {},
+  "sessions": {
+    "s_2108d8698b7d2c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2d5ec-6b0f-7ff0-b822-d78bc5f671ab",
+        "model": "gpt-6.1-terra"
+      },
+      "human_author": "FantasyDream <24907641+FantasyDream@users.noreply.github.com>"
+    }
+  }
+}
